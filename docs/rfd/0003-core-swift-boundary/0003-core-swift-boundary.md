@@ -689,7 +689,8 @@ it.
   other users' data (for example coaching), activity library content such as workout videos, and
   later virtualization.
 - **`LiveStore` and deterministic simulation.** It runs on tokio tasks and real concurrency, so it
-  can't yet be simulated deterministically.
+  can't yet be simulated deterministically. Plan, to follow the sequence-number work:
+  [extract its state machine](./plan-2026-11-09-livestore-state-machine.md).
 - **Whether to hold all data in memory** (open question; see Settled for now).
 
 ## Earlier lean (2026-10-27)
