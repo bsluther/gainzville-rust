@@ -11,6 +11,10 @@ system is stated once, readably, and enforced where that is cheapest?
 
 Inputs: the [discussion notes](./source-2026-11-17-discussion-notes.md), which hold the prior-art
 research on Turso and TigerBeetle, the test-by-test walkthrough, and the code sketches.
+A second round of research, on how generators should handle validity that depends on the state of
+the world, is in [generation research](./source-2026-12-08-generation-research.md). It has not been
+folded into this RFD yet. It bears directly on
+[generation architecture](../../generation-architecture.md).
 
 Related: [RFD 4](../0004-actions/0004-actions.md) (how mutators organize their checks),
 [properties](../../properties.md) (the working list of properties),
