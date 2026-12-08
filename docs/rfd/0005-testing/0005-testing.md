@@ -143,7 +143,7 @@ descendant and it is not).
 
 ## Walkthrough
 
-Six of a planned seven sample tests. Reasoning for each is in the discussion notes.
+Seven sample tests, chosen for variety. Reasoning for each is in the discussion notes.
 
 | Test | What it is | Where it belongs |
 |------|-----------|------------------|
@@ -153,8 +153,14 @@ Six of a planned seven sample tests. Reasoning for each is in the discussion not
 | `numeric_validation`, `numeric_precision_validation` | Example table over a pure function | Property tests beside the existing mass ones. Not in the simulation, because the simulation's invariant would call the same function. |
 | Row round-trips (`gv-sql`, 17 pure and 6 through SQLite) | `decode(encode(x)) == x` | One property per model using the existing generators, plus a simulation run on SQLite. About two dozen tests collapse into five. Sometimes counters confirm the generators reach every variant before the examples are deleted. |
 | `test_update_attribute_value_clears_only_target_field` | "Nothing else changed" on one row | No new machinery. The mutator's half is a one-line contract on the update delta (old and new differ only in the targeted field). The database's half is the existing model comparison. Missing is reach: the generator never produces this action, and the simulation doesn't run on SQLite. |
+| `sql_first_value_ahead_of_a_build_never_moves_backwards` (`client/live.rs`) | Hand-scripted interleaving of a writer, the background build, and a subscriber, using a pause hook | Stays for now. The rules ("a subscription's value never moves backwards", "after things settle it equals the query against the final data") are general, but checking them over random interleavings needs control of task scheduling, which the action simulation doesn't have. TigerBeetle keeps about 60 scripted scenarios of this kind beside its simulator. |
 
-Still to do: a live-query timing test from `client/live.rs`.
+That completes the sample. Not yet done: sorting the rest of the suite by these categories.
+
+A likely easy win seen in passing (names only, not read): `sql_day_roots_match_forest_roots_in` and
+`log_roots_in_interval_matches_forest_roots_in` compare two implementations of the same query, SQL
+and forest. Run after every simulated action, that comparison is a real independent oracle, which
+the simulation currently lacks.
 
 ## Findings
 
