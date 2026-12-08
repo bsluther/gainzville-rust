@@ -33,3 +33,5 @@ GvFfi.xcframework/
 
 # Generated FFI bindings (intermediate output; canonical copies live in swift-app/)
 gv-ffi/bindings/
+# Obsidian vault config (per-machine)
+docs/.obsidian/
