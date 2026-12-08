@@ -143,7 +143,7 @@ descendant and it is not).
 
 ## Walkthrough
 
-Five of a planned seven sample tests. Reasoning for each is in the discussion notes.
+Six of a planned seven sample tests. Reasoning for each is in the discussion notes.
 
 | Test | What it is | Where it belongs |
 |------|-----------|------------------|
@@ -152,9 +152,9 @@ Five of a planned seven sample tests. Reasoning for each is in the discussion no
 | `test_duplicate_entry_exact_copy_after_source` | "Did the action do the right thing" | Property tests on `duplicate_subtree` and `position_between`, plus a small after-apply check in the harness. |
 | `numeric_validation`, `numeric_precision_validation` | Example table over a pure function | Property tests beside the existing mass ones. Not in the simulation, because the simulation's invariant would call the same function. |
 | Row round-trips (`gv-sql`, 17 pure and 6 through SQLite) | `decode(encode(x)) == x` | One property per model using the existing generators, plus a simulation run on SQLite. About two dozen tests collapse into five. Sometimes counters confirm the generators reach every variant before the examples are deleted. |
+| `test_update_attribute_value_clears_only_target_field` | "Nothing else changed" on one row | No new machinery. The mutator's half is a one-line contract on the update delta (old and new differ only in the targeted field). The database's half is the existing model comparison. Missing is reach: the generator never produces this action, and the simulation doesn't run on SQLite. |
 
-Still to do: an "only this field changed" test (`test_update_attribute_value_clears_only_target_field`)
-and a live-query timing test from `client/live.rs`.
+Still to do: a live-query timing test from `client/live.rs`.
 
 ## Findings
 
@@ -177,6 +177,11 @@ Things noticed in the code along the way. All from reading; none confirmed by ru
 - Generators: `ConvertToSets` mints a fresh sequence id every time, so a collision is never tried.
   `MoveEntry` picks a random position, so a cycle is attempted only by luck.
 - `property_tests.rs` has an empty `find_descendants` stub.
+- `Value.index_float` and `index_string` are not maintained. Nothing in core derives them, and
+  `update_attribute_value` leaves them untouched. They are groundwork for an unbuilt feature: searching
+  over attribute values ("load greater than 50 lbs") from a single column, in base units for measures.
+  **Accepted as debt (author, 2026-12-08):** unused, so not hurting anything. When the feature is
+  built, "the index matches the value" becomes an invariant to maintain and check.
 
 ## Open
 

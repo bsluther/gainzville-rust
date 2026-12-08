@@ -1,4 +1,4 @@
-# Source: discussion notes, 2026-11-13 to 2026-11-17
+# Source: discussion notes, 2026-11-13 to 2026-12-08
 
 Notes from a discussion between the author and an agent, mostly voice-narrated. Kept in the order it
 happened. The author's points are marked; the rest is the agent's contribution as it stood after the
@@ -218,3 +218,16 @@ as one property per model plus a simulation run on SQLite.
   variants explicitly. Confirm reach with sometimes counters before deleting. Round-trips say nothing
   about rows written by older versions.
 - **Author:** add it, and note the sometimes-assertion use case.
+
+### `test_update_attribute_value_clears_only_target_field` (2026-12-08)
+
+Attaches a value with plan 5 and actual 8, clears the actual, and asserts the plan is untouched and
+the row still exists. A "nothing else changed" rule on one row. The update delta carries old and new,
+so the mutator's half is a contract on the delta; the database's half is the model-versus-snapshot
+comparison, which is the job the delta-replay model suits. Only reach is missing.
+
+- **Agent:** the value's index fields are untouched by this update and nothing derives them. Is "the
+  index matches the actual" a missing invariant?
+- **Author:** the index is setup for an unimplemented feature: searches over attribute values, read
+  from one column, always in base units (kg for a mass). It's in a bad state because it isn't used.
+  Tech debt, accepted for now since it isn't hurting anything.
