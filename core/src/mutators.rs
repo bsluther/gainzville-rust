@@ -8,7 +8,7 @@ use crate::{
         CreateEntry, CreateEntryFromActivity, CreateUser, CreateValue, DeleteAttributeValue,
         DeleteEntryRecursive, DuplicateEntry, EntryChange, LengthChange, MassChange, MoveEntry,
         NumericChange, SelectChange, TextChange, UpdateAttribute, UpdateAttributeValue,
-        UpdateEntry, UpdateEntryCompletion, ValueField,
+        UpdateEntry, UpdateEntryCompletion,
     },
     delta::{AnyDelta, Delta},
     error::{DomainError, RejectReason, Result},
@@ -1040,11 +1040,8 @@ pub async fn create_value(
         ))));
     }
 
-    if let Some(plan) = &value.plan {
-        attribute.validate_value(plan)?;
-    }
-    if let Some(actual) = &value.actual {
-        attribute.validate_value(actual)?;
+    if let Some(v) = &value.value {
+        attribute.validate_value(v)?;
     }
 
     // No-op if a value for this (entry_id, attribute_id) already exists: an
@@ -1076,7 +1073,7 @@ pub async fn create_value(
 }
 
 /// Attach an attribute to an entry, seeding the value from the attribute's
-/// config default (both plan and actual). A no-op if the attribute is already
+/// config default. A no-op if the attribute is already
 /// attached. The default is resolved here in core via `Attribute::seed_value`.
 pub async fn attach_value(
     executor: &mut impl DomainQueryExecutor,
@@ -1238,7 +1235,7 @@ pub async fn update_attribute_value(
         )));
     };
 
-    // `None` (clearing the field) is trivially valid.
+    // `None` (clearing the value) is trivially valid.
     if let Some(value) = &action.value {
         attribute.validate_value(value)?;
     }
@@ -1255,15 +1252,9 @@ pub async fn update_attribute_value(
         )));
     };
 
-    let new = match action.field {
-        ValueField::Plan => Value {
-            plan: action.value.clone(),
-            ..old.clone()
-        },
-        ValueField::Actual => Value {
-            actual: action.value.clone(),
-            ..old.clone()
-        },
+    let new = Value {
+        value: action.value.clone(),
+        ..old.clone()
     };
 
     Ok(Mutation {

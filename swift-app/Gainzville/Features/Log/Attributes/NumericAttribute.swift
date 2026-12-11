@@ -38,7 +38,7 @@ struct NumericAttribute: View {
     private var focusToken: String { "\(entry.id)/\(pair.attrId)" }
 
     private var storedIsRange: Bool {
-        if case .range = pair.actual { return true }
+        if case .range = pair.value { return true }
         return false
     }
 
@@ -65,7 +65,7 @@ struct NumericAttribute: View {
                 AttributePopoverClicks.install()
                 #endif
             }
-            .onChange(of: pair.actual) { _, _ in
+            .onChange(of: pair.value) { _, _ in
                 // Skip while the user is editing — otherwise an upstream cache
                 // refresh (post-commit) clobbers in-flight keystrokes.
                 guard focusedField == nil else { return }
@@ -166,13 +166,12 @@ struct NumericAttribute: View {
             debounceTask = nil
             modeOverride = false
             // Collapse to min: the live min field if it parses, else stored.
-            if case .range(let lo, _) = pair.actual {
+            if case .range(let lo, _) = pair.value {
                 let v = parseEndpoint(editMin) ?? lo
                 editMin = format(v)
                 gv?.updateAttributeValue(
                     entryId: entry.id,
                     attributeId: pair.attrId,
-                    field: .actual,
                     value: .numeric(.exact(v))
                 )
             }
@@ -193,7 +192,7 @@ struct NumericAttribute: View {
     // MARK: - Sync cache → shadow
 
     private func syncEditState() {
-        switch pair.actual {
+        switch pair.value {
         case nil:
             editMin = ""
             editMax = ""
@@ -231,13 +230,12 @@ struct NumericAttribute: View {
         case nil:
             return false
         case .clear:
-            gv?.clearAttributeValue(entryId: entry.id, attributeId: pair.attrId, field: .actual)
+            gv?.clearAttributeValue(entryId: entry.id, attributeId: pair.attrId)
             return true
         case .set(let value):
             gv?.updateAttributeValue(
                 entryId: entry.id,
                 attributeId: pair.attrId,
-                field: .actual,
                 value: .numeric(value)
             )
             return true
@@ -258,13 +256,13 @@ struct NumericAttribute: View {
                 guard isBlur else { return nil }
                 swap(&lo, &hi)
             }
-            if case .range(let curLo, let curHi) = pair.actual, curLo == lo, curHi == hi {
+            if case .range(let curLo, let curHi) = pair.value, curLo == lo, curHi == hi {
                 return nil
             }
             return .set(.range(min: lo, max: hi))
         }
         if editMin.trimmingCharacters(in: .whitespaces).isEmpty {
-            return pair.actual == nil ? nil : .clear
+            return pair.value == nil ? nil : .clear
         }
         guard let v = parseEndpoint(editMin), !sameAsCurrentExact(v) else { return nil }
         return .set(.exact(v))
@@ -296,7 +294,7 @@ struct NumericAttribute: View {
     }
 
     private func sameAsCurrentExact(_ new: Double) -> Bool {
-        if case .exact(let cur) = pair.actual { return cur == new }
+        if case .exact(let cur) = pair.value { return cur == new }
         return false
     }
 

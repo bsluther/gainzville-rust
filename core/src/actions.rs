@@ -212,7 +212,7 @@ pub struct CreateValue {
 }
 
 /// Attach an attribute to an entry, seeding the value from the attribute's
-/// config default (both plan and actual). A no-op if a value for
+/// config default. A no-op if a value for
 /// `(entry_id, attribute_id)` already exists. Unlike `CreateValue`, the caller
 /// passes only identifiers; the mutator resolves the default in core.
 #[derive(Debug, Clone)]
@@ -236,19 +236,12 @@ impl From<UpdateEntryCompletion> for Action {
 }
 
 #[derive(Debug, Clone)]
-pub enum ValueField {
-    Plan,
-    Actual,
-}
-
-#[derive(Debug, Clone)]
 pub struct UpdateAttributeValue {
     pub actor_id: Uuid,
     pub entry_id: Uuid,
     pub attribute_id: Uuid,
-    pub field: ValueField,
-    /// `None` clears the field (sets `plan`/`actual` to `None`) while leaving
-    /// the value attached. `Some` sets it.
+    /// `None` clears the value while leaving the attribute attached to the
+    /// entry. `Some` sets it.
     pub value: Option<AttributeValue>,
 }
 

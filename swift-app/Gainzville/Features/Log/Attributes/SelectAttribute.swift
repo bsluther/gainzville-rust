@@ -26,7 +26,7 @@ struct SelectAttribute: View {
     @State private var pendingMax: String?
 
     private var storedIsRange: Bool {
-        if case .range = pair.actual { return true }
+        if case .range = pair.value { return true }
         return false
     }
 
@@ -37,7 +37,7 @@ struct SelectAttribute: View {
     /// mode (and doubles as the exact-mode selection).
     private var currentMin: String? {
         if let pendingMin { return pendingMin }
-        switch pair.actual {
+        switch pair.value {
         case .range(let lo, _): return lo
         case .exact(let v): return v
         case nil: return nil
@@ -46,7 +46,7 @@ struct SelectAttribute: View {
 
     private var currentMax: String? {
         if let pendingMax { return pendingMax }
-        if case .range(_, let hi) = pair.actual { return hi }
+        if case .range(_, let hi) = pair.value { return hi }
         return nil
     }
 
@@ -61,7 +61,7 @@ struct SelectAttribute: View {
                 optionsList
             }
         }
-        .onChange(of: pair.actual) { _, _ in
+        .onChange(of: pair.value) { _, _ in
             // Outside a session, the stored value drives everything.
             guard presentedEndpoint == nil else { return }
             modeOverride = nil
@@ -103,9 +103,9 @@ struct SelectAttribute: View {
         }
         return .select(
             // Clear only when there's a value to clear, matching temporal.
-            clear: pair.actual == nil ? nil : {
+            clear: pair.value == nil ? nil : {
                 gv?.clearAttributeValue(
-                    entryId: entry.id, attributeId: pair.attrId, field: .actual)
+                    entryId: entry.id, attributeId: pair.attrId)
                 presentedEndpoint = nil
             },
             range: range,
@@ -173,11 +173,10 @@ struct SelectAttribute: View {
     }
 
     private func commitExact(_ option: String) {
-        if case .exact(let cur) = pair.actual, cur == option { return }
+        if case .exact(let cur) = pair.value, cur == option { return }
         gv?.updateAttributeValue(
             entryId: entry.id,
             attributeId: pair.attrId,
-            field: .actual,
             value: .select(.exact(option))
         )
     }
@@ -188,11 +187,10 @@ struct SelectAttribute: View {
     private func commitRange(_ a: String, _ b: String) {
         let index = { (s: String) in pair.config.options.firstIndex(of: s) ?? 0 }
         let (lo, hi) = index(a) <= index(b) ? (a, b) : (b, a)
-        if case .range(let curLo, let curHi) = pair.actual, curLo == lo, curHi == hi { return }
+        if case .range(let curLo, let curHi) = pair.value, curLo == lo, curHi == hi { return }
         gv?.updateAttributeValue(
             entryId: entry.id,
             attributeId: pair.attrId,
-            field: .actual,
             value: .select(.range(min: lo, max: hi))
         )
     }

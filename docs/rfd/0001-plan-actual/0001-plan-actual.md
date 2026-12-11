@@ -3,7 +3,47 @@
 - State: discussion
 - Linear: [GV-63](https://linear.app/gainzville/issue/GV-63)
 
-## Latest / lean (2026-10-02)
+## Latest / lean (2026-12-11): the attribute-level split is removed
+
+One part of this RFD is settled and built: **an attribute value no longer carries plan and
+actual.** `Value` holds a single optional value, the `attribute_values` table has one `value`
+column, and `ValueField` and the `field` on `UpdateAttributeValue` are gone. How planning is
+modeled beyond that is still open, so the RFD stays in discussion.
+
+Why it was removed:
+
+- It put planning inside the lowest-level building block. An attribute is a description of a type
+  and a value is a value of that type; the pair made every value also say something about time and
+  intent.
+- It wasn't used. The Swift editors only read and wrote `actual`. Attaching an attribute seeded
+  the default into both sides, and templates and the standard-library workout stored their
+  prescriptions on `actual` because that was the side the app read.
+- A pair can only express a different number on the same entry. It cannot express "planned 3 sets,
+  did 4" or "planned a run, did a ride", and it cannot express a plan that exists before any entry,
+  which relative scheduling and recurrence need.
+
+A [prior-art survey](./source-2026-12-11-prior-art-research.md) found no established argument for
+a generic pair on every user-defined value. Systems that pair fields do it for a small fixed set
+(MS Project, TrainingPeaks), and systems with planning keep the plan as a separate structure linked
+from the actual. Points from it to carry into whatever comes next:
+
+- Matching is the hard part once plan and actual are separate records. Creating the actual by
+  copying the plan, with a back-pointer set at that moment, avoids matching by heuristic. Template
+  instantiation already works this way.
+- Copy rather than reference, so later plan edits don't rewrite what was done.
+- Record skipped or cancelled explicitly rather than inferring it from absence.
+- The closest counter-example: wger and Liftosaur keep target reps and weight beside the actual on
+  each logged set, as a frozen copy of the target. Their targets aren't the same type as the
+  actuals (ranges, minimum reps, percentages).
+
+What exists now for planning: `Entry.is_complete` (the checkbox), and range values ("8–12 reps")
+inside a single value. Existing `plan` data was dropped by the migration, not merged into `actual`,
+because it held stale defaults.
+
+Still open: everything in the lean below about what completing a plan does, and whether richer
+planning is entry-level (a planned entry linked to an actual one) or a separate plan structure.
+
+## Earlier lean (2026-10-02)
 
 Originally the "planning" section of the 2026-10-02 dated todo (`docs/todos/2026-10-02.md`).
 

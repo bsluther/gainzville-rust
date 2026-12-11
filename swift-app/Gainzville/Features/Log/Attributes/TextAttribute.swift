@@ -14,7 +14,7 @@ import AppKit
 // truncated preview); focused it grows with content and scrolls past the cap.
 //
 // Autocomplete (when `config.autocomplete`): a focus-scoped subscription to
-// `DistinctTextValuesForAttribute` (plan ∪ actual). The subscription is held
+// `DistinctTextValuesForAttribute`. The subscription is held
 // only while the field is focused — it re-runs on every app-wide write, so
 // scoping it to the edit session keeps that cost to a single field.
 struct TextAttribute: View {
@@ -47,7 +47,7 @@ struct TextAttribute: View {
         let query = text.trimmingCharacters(in: .whitespaces)
         // Exclude the in-progress text and this field's own committed value —
         // suggesting the value you're already editing is just noise.
-        let pool = (suggestions?.value ?? []).filter { $0 != text && $0 != pair.actual }
+        let pool = (suggestions?.value ?? []).filter { $0 != text && $0 != pair.value }
         let matches =
             query.isEmpty ? pool : pool.filter { $0.localizedCaseInsensitiveContains(query) }
         // Capped, but generous enough that the box scrolls (see its max height).
@@ -85,7 +85,7 @@ struct TextAttribute: View {
             AttributePopoverClicks.install()
             #endif
         }
-        .onChange(of: pair.actual) { _, _ in
+        .onChange(of: pair.value) { _, _ in
             guard !focused else { return }
             syncEditState()
         }
@@ -206,7 +206,7 @@ struct TextAttribute: View {
 
     // Fill the field from a suggestion and dismiss. The blur handler owns the
     // commit — flushing here too would double-dispatch, since the first write
-    // hasn't refreshed `pair.actual` by the time the blur handler re-checks.
+    // hasn't refreshed `pair.value` by the time the blur handler re-checks.
     private func pick(_ suggestion: String) {
         text = suggestion
         focused = false
@@ -215,7 +215,7 @@ struct TextAttribute: View {
     // MARK: - Sync cache → shadow
 
     private func syncEditState() {
-        text = pair.actual ?? ""
+        text = pair.value ?? ""
     }
 
     // MARK: - Commit shadow → cache
@@ -229,13 +229,12 @@ struct TextAttribute: View {
         case nil:
             return false
         case .clear:
-            gv?.clearAttributeValue(entryId: entry.id, attributeId: pair.attrId, field: .actual)
+            gv?.clearAttributeValue(entryId: entry.id, attributeId: pair.attrId)
             return true
         case .set(let value):
             gv?.updateAttributeValue(
                 entryId: entry.id,
                 attributeId: pair.attrId,
-                field: .actual,
                 value: .text(value)
             )
             return true
@@ -246,9 +245,9 @@ struct TextAttribute: View {
     /// verbatim (no normalization). A no-op when nothing changed.
     private func pendingCommit() -> PendingWrite<String>? {
         if text.isEmpty {
-            return pair.actual == nil ? nil : .clear
+            return pair.value == nil ? nil : .clear
         }
-        guard pair.actual != text else { return nil }
+        guard pair.value != text else { return nil }
         return .set(text)
     }
 }

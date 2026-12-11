@@ -431,9 +431,9 @@ impl StandardLibrary {
     }
 
     /// A full-body session: a sequence of exercises, each a `display_as_sets`
-    /// sequence of 5 sets. Set values are prescriptions, so they go on `actual`
-    /// (the Swift app currently reads `actual`, not `plan`). The "sets 1-2 then
-    /// sets 3-5" shape recurs, so each exercise is built from two set profiles.
+    /// sequence of 5 sets, each carrying its prescribed values. The "sets 1-2
+    /// then sets 3-5" shape recurs, so each exercise is built from two set
+    /// profiles.
     fn strength_workout() -> StdLibActivity {
         let activity = Activity {
             id: STRENGTH_WORKOUT.id,
@@ -498,7 +498,7 @@ impl StandardLibrary {
                     false,
                 ));
                 for (attribute_id, value) in set_values {
-                    template_values.push(actual_value(set_id, attribute_id, value));
+                    template_values.push(filled_value(set_id, attribute_id, value));
                 }
             }
         }
@@ -511,7 +511,7 @@ impl StandardLibrary {
     }
 }
 
-// A single set's prescribed values: (attribute id, value to store on `actual`).
+// A single set's prescribed values: (attribute id, value).
 type SetValues = Vec<(Uuid, AttributeValue)>;
 
 /// Two sets of profile `a` (sets 1-2) then three of profile `b` (sets 3-5) —
@@ -625,20 +625,19 @@ fn sets_sequence_entry(id: Uuid, name: String, position: Position) -> Entry {
     }
 }
 
-/// A value carrying only an `actual` (no plan), for one attribute on one entry.
-fn actual_value(entry_id: Uuid, attribute_id: Uuid, actual: AttributeValue) -> Value {
+/// An attribute attached to an entry with a value filled in.
+fn filled_value(entry_id: Uuid, attribute_id: Uuid, value: AttributeValue) -> Value {
     Value {
         entry_id,
         attribute_id,
         index_float: None,
         index_string: None,
-        plan: None,
-        actual: Some(actual),
+        value: Some(value),
     }
 }
 
 /// Build a scalar (non-sequence) std-lib activity: a single template root with
-/// each listed attribute attached as an empty value (no plan, no actual).
+/// each listed attribute attached as an empty value.
 fn scalar_activity(
     ids: &ActivityIds,
     name: &str,
@@ -664,15 +663,14 @@ fn scalar_activity(
     }
 }
 
-/// An attribute attached to an entry with neither a plan nor an actual value.
+/// An attribute attached to an entry with no value filled in.
 fn empty_value(entry_id: Uuid, attribute_id: Uuid) -> Value {
     Value {
         entry_id,
         attribute_id,
         index_float: None,
         index_string: None,
-        plan: None,
-        actual: None,
+        value: None,
     }
 }
 

@@ -6,7 +6,7 @@ use gv_core::{
         Action, AttachValue, AttributeChange, ConvertToSets, CreateActivity, CreateAttribute,
         CreateEntry, CreateEntryFromActivity, CreateUser, CreateValue, DeleteAttributeValue,
         DeleteEntryRecursive, DuplicateEntry, EntryChange, MassChange, MoveEntry, NumericChange,
-        SelectChange, UpdateAttribute, UpdateAttributeValue, UpdateEntry, ValueField,
+        SelectChange, UpdateAttribute, UpdateAttributeValue, UpdateEntry,
     },
     models::{
         activity::{Activity, ActivityName},
@@ -180,8 +180,7 @@ async fn test_create_attribute_and_value(pool: SqlitePool) {
         attribute_id: attribute.id,
         index_float: None,
         index_string: None,
-        plan: Some(AttributeValue::Numeric(NumericValue::Exact(135.0))),
-        actual: Some(AttributeValue::Numeric(NumericValue::Exact(140.0))),
+        value: Some(AttributeValue::Numeric(NumericValue::Exact(140.0))),
     };
     let create_value = CreateValue {
         actor_id: user_id,
@@ -204,14 +203,10 @@ async fn test_create_attribute_and_value(pool: SqlitePool) {
     assert_eq!(read_value.entry_id, entry.id);
     assert_eq!(read_value.attribute_id, attribute.id);
 
-    // Verify JSON round-tripping for plan and actual.
-    match read_value.plan.unwrap() {
-        AttributeValue::Numeric(NumericValue::Exact(v)) => assert_eq!(v, 135.0),
-        other => panic!("expected Numeric Exact plan, got {:?}", other),
-    }
-    match read_value.actual.unwrap() {
+    // Verify JSON round-tripping for the value.
+    match read_value.value.unwrap() {
         AttributeValue::Numeric(NumericValue::Exact(v)) => assert_eq!(v, 140.0),
-        other => panic!("expected Numeric Exact actual, got {:?}", other),
+        other => panic!("expected Numeric Exact value, got {:?}", other),
     }
 }
 
@@ -268,7 +263,7 @@ async fn test_attach_and_detach_value(pool: SqlitePool) {
             .unwrap()
     };
 
-    // Attach: seeds the config default into both plan and actual.
+    // Attach: seeds the config default as the value.
     sqlite_client
         .run_action(
             AttachValue {
@@ -281,11 +276,9 @@ async fn test_attach_and_detach_value(pool: SqlitePool) {
         .await
         .unwrap();
     let seeded = read_value().await.expect("value should exist after attach");
-    for field in [seeded.plan.clone(), seeded.actual.clone()] {
-        match field.expect("seeded default present") {
-            AttributeValue::Numeric(NumericValue::Exact(v)) => assert_eq!(v, 5.0),
-            other => panic!("expected seeded Numeric Exact 5.0, got {:?}", other),
-        }
+    match seeded.value.clone().expect("seeded default present") {
+        AttributeValue::Numeric(NumericValue::Exact(v)) => assert_eq!(v, 5.0),
+        other => panic!("expected seeded Numeric Exact 5.0, got {:?}", other),
     }
 
     // Attaching again is a no-op and must not error (PK conflict avoided).
@@ -401,16 +394,14 @@ async fn test_attach_mass_seeds_default_unit(pool: SqlitePool) {
             .expect("value should exist after attach")
     };
 
-    // Both plan and actual seed a zero-magnitude measurement in the default unit.
+    // The value seeds a zero-magnitude measurement in the default unit.
     let expected = MassMeasurement {
         unit: MassUnit::Kilogram,
         value: 0.0,
     };
-    for field in [value.plan, value.actual] {
-        match field.expect("seeded mass present") {
-            AttributeValue::Mass(MassValue::Exact(m)) => assert_eq!(m, expected),
-            other => panic!("expected Mass Exact in the default unit, got {:?}", other),
-        }
+    match value.value.expect("seeded mass present") {
+        AttributeValue::Mass(MassValue::Exact(m)) => assert_eq!(m, expected),
+        other => panic!("expected Mass Exact in the default unit, got {:?}", other),
     }
 }
 
@@ -437,13 +428,12 @@ async fn test_create_value_is_noop_when_value_exists(pool: SqlitePool) {
         .await
         .unwrap();
 
-    let make_value = |actual: f64| Value {
+    let make_value = |v: f64| Value {
         entry_id: entry.id,
         attribute_id: attribute.id,
         index_float: None,
         index_string: None,
-        plan: None,
-        actual: Some(AttributeValue::Numeric(NumericValue::Exact(actual))),
+        value: Some(AttributeValue::Numeric(NumericValue::Exact(v))),
     };
 
     // First create wins.
@@ -480,7 +470,7 @@ async fn test_create_value_is_noop_when_value_exists(pool: SqlitePool) {
             .unwrap()
             .expect("value should exist")
     };
-    match value.actual.expect("actual present") {
+    match value.value.expect("value present") {
         AttributeValue::Numeric(NumericValue::Exact(v)) => {
             assert_eq!(v, 100.0, "second CreateValue must not overwrite")
         }
@@ -489,11 +479,11 @@ async fn test_create_value_is_noop_when_value_exists(pool: SqlitePool) {
 }
 
 #[sqlx::test(migrations = "../gv-sql/sqlite/migrations")]
-async fn test_update_actual_on_plan_only_row_succeeds(pool: SqlitePool) {
-    // Arbitrary seeding (Value::arbitrary) can produce plan-only rows. Updating
-    // `actual` on such a row must succeed — the precondition is row existence,
-    // not field existence — so plan-only seeds are NOT the cause of the
-    // "value does not exist" rejection (that requires a missing row).
+async fn test_update_attribute_value_on_empty_row_succeeds(pool: SqlitePool) {
+    // Arbitrary seeding (Value::arbitrary) can produce attached-but-empty rows.
+    // Updating such a row must succeed — the precondition is row existence,
+    // not that a value is already filled in — so empty seeds are NOT the cause
+    // of the "value does not exist" rejection (that requires a missing row).
     let sqlite_client =
         SqliteClient::from_pool(pool, std::sync::Arc::new(gv_core::io::SystemIo::default()));
     let (user, entry) = seed_entry(&sqlite_client).await;
@@ -514,7 +504,7 @@ async fn test_update_actual_on_plan_only_row_succeeds(pool: SqlitePool) {
         .await
         .unwrap();
 
-    // Plan set, actual NULL — the shape that displays as empty in the UI today.
+    // Attached with no value — the shape that displays as empty in the UI.
     sqlite_client
         .run_action(
             CreateValue {
@@ -524,8 +514,7 @@ async fn test_update_actual_on_plan_only_row_succeeds(pool: SqlitePool) {
                     attribute_id: attribute.id,
                     index_float: None,
                     index_string: None,
-                    plan: Some(AttributeValue::Select(SelectValue::Exact("Flash".to_string()))),
-                    actual: None,
+                    value: None,
                 },
             }
             .into(),
@@ -539,13 +528,12 @@ async fn test_update_actual_on_plan_only_row_succeeds(pool: SqlitePool) {
                 actor_id: user.actor_id,
                 entry_id: entry.id,
                 attribute_id: attribute.id,
-                field: ValueField::Actual,
                 value: Some(AttributeValue::Select(SelectValue::Exact("Sent".to_string()))),
             }
             .into(),
         )
         .await;
-    assert!(result.is_ok(), "update actual on plan-only row should succeed: {result:?}");
+    assert!(result.is_ok(), "update on an empty row should succeed: {result:?}");
 
     let value = {
         let mut connection = sqlite_client.pool.acquire().await.unwrap();
@@ -555,12 +543,11 @@ async fn test_update_actual_on_plan_only_row_succeeds(pool: SqlitePool) {
             .unwrap()
             .expect("value row exists")
     };
-    assert_eq!(value.actual, Some(AttributeValue::Select(SelectValue::Exact("Sent".to_string()))));
-    assert_eq!(value.plan, Some(AttributeValue::Select(SelectValue::Exact("Flash".to_string()))));
+    assert_eq!(value.value, Some(AttributeValue::Select(SelectValue::Exact("Sent".to_string()))));
 }
 
 #[sqlx::test(migrations = "../gv-sql/sqlite/migrations")]
-async fn test_update_attribute_value_clears_only_target_field(pool: SqlitePool) {
+async fn test_update_attribute_value_clear_keeps_row_attached(pool: SqlitePool) {
     let sqlite_client =
         SqliteClient::from_pool(pool, std::sync::Arc::new(gv_core::io::SystemIo::default()));
     let (user, entry) = seed_entry(&sqlite_client).await;
@@ -582,7 +569,7 @@ async fn test_update_attribute_value_clears_only_target_field(pool: SqlitePool) 
         .await
         .unwrap();
 
-    // Seed a value with both plan and actual populated.
+    // Seed a filled-in value.
     sqlite_client
         .run_action(
             CreateValue {
@@ -592,8 +579,7 @@ async fn test_update_attribute_value_clears_only_target_field(pool: SqlitePool) 
                     attribute_id: attribute.id,
                     index_float: None,
                     index_string: None,
-                    plan: Some(AttributeValue::Numeric(NumericValue::Exact(5.0))),
-                    actual: Some(AttributeValue::Numeric(NumericValue::Exact(8.0))),
+                    value: Some(AttributeValue::Numeric(NumericValue::Exact(8.0))),
                 },
             }
             .into(),
@@ -601,15 +587,14 @@ async fn test_update_attribute_value_clears_only_target_field(pool: SqlitePool) 
         .await
         .unwrap();
 
-    // Clearing `actual` (value: None) nulls only that field; plan is untouched
-    // and the value row remains attached.
+    // Clearing (value: None) empties the value; the row remains, so the
+    // attribute stays attached to the entry.
     sqlite_client
         .run_action(
             UpdateAttributeValue {
                 actor_id: user.actor_id,
                 entry_id: entry.id,
                 attribute_id: attribute.id,
-                field: ValueField::Actual,
                 value: None,
             }
             .into(),
@@ -626,14 +611,9 @@ async fn test_update_attribute_value_clears_only_target_field(pool: SqlitePool) 
             })
             .await
             .unwrap()
-            .expect("value row should still exist after clearing a field")
+            .expect("value row should still exist after clearing")
     };
-    assert!(value.actual.is_none(), "cleared field should be None");
-    assert_eq!(
-        value.plan,
-        Some(AttributeValue::Numeric(NumericValue::Exact(5.0))),
-        "clearing actual must not touch plan"
-    );
+    assert!(value.value.is_none(), "cleared value should be None");
 }
 
 async fn read_attribute(client: &SqliteClient, id: Uuid) -> Attribute {
@@ -1239,7 +1219,7 @@ async fn test_create_entry_from_activity_instantiates_template(pool: SqlitePool)
     };
     assert_eq!(values.len(), 1);
     assert_eq!(values[0].attribute_id, reps.id);
-    match values[0].actual.clone().expect("seeded actual") {
+    match values[0].value.clone().expect("seeded value") {
         AttributeValue::Numeric(NumericValue::Exact(v)) => assert_eq!(v, 5.0),
         other => panic!("expected Numeric Exact 5.0, got {:?}", other),
     }
@@ -1618,8 +1598,7 @@ async fn test_duplicate_entry_exact_copy_after_source(pool: SqlitePool) {
         attribute_id: attribute.id,
         index_float: Some(13.0),
         index_string: None,
-        plan: None,
-        actual: Some(AttributeValue::Numeric(NumericValue::Exact(13.0))),
+        value: Some(AttributeValue::Numeric(NumericValue::Exact(13.0))),
     };
 
     run_actions(
@@ -1690,7 +1669,7 @@ async fn test_duplicate_entry_exact_copy_after_source(pool: SqlitePool) {
         .unwrap()
         .expect("value must be re-keyed onto the copy");
     assert_eq!(
-        dup_value.actual,
+        dup_value.value,
         Some(AttributeValue::Numeric(NumericValue::Exact(13.0)))
     );
 }

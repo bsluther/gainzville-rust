@@ -188,7 +188,7 @@ define_query! {
 }
 
 define_query! {
-    /// Distinct text values previously entered for an attribute (plan ∪ actual), sorted — the
+    /// Distinct text values previously entered for an attribute, sorted — the
     /// source for a text attribute's input autocomplete. Scoped by `attribute_id` alone: the
     /// value-owner invariant guarantees every value for an attribute belongs to that
     /// attribute's owner, so no owner filter is needed.
@@ -463,17 +463,15 @@ pub fn log_roots_in_interval(
     roots
 }
 
-/// Distinct text values across a set of values' `plan` and `actual` fields,
-/// sorted. Backs `DistinctTextValuesForAttribute` — "any text you've entered
-/// for this attribute". Shared by the SQLite and Postgres executors so the
-/// plan ∪ actual extraction lives in one place; non-text values are ignored.
+/// Distinct text values across a set of values, sorted. Backs
+/// `DistinctTextValuesForAttribute` — "any text you've entered for this
+/// attribute". Shared by the SQLite and Postgres executors so the extraction
+/// lives in one place; empty and non-text values are ignored.
 pub fn distinct_text_values(values: &[Value]) -> Vec<String> {
     let mut set = std::collections::BTreeSet::new();
     for value in values {
-        for field in [&value.plan, &value.actual].into_iter().flatten() {
-            if let AttributeValue::Text(s) = field {
-                set.insert(s.clone());
-            }
+        if let Some(AttributeValue::Text(s)) = &value.value {
+            set.insert(s.clone());
         }
     }
     set.into_iter().collect()
@@ -503,14 +501,13 @@ mod tests {
     use super::*;
     use crate::models::attribute::NumericValue;
 
-    fn value(plan: Option<AttributeValue>, actual: Option<AttributeValue>) -> Value {
+    fn value(value: Option<AttributeValue>) -> Value {
         Value {
             entry_id: Uuid::nil(),
             attribute_id: Uuid::nil(),
             index_float: None,
             index_string: None,
-            plan,
-            actual,
+            value,
         }
     }
 
@@ -519,11 +516,13 @@ mod tests {
     }
 
     #[test]
-    fn distinct_text_values_unions_plan_and_actual_sorted_deduped() {
+    fn distinct_text_values_sorted_deduped() {
         let values = vec![
-            value(text("Stone Age"), text("Movement")),
-            value(None, text("Stone Age")), // duplicate across rows
-            value(text("Bouldering Project"), None),
+            value(text("Stone Age")),
+            value(text("Movement")),
+            value(text("Stone Age")), // duplicate across rows
+            value(None),              // attached but empty
+            value(text("Bouldering Project")),
         ];
         assert_eq!(
             distinct_text_values(&values),
@@ -624,10 +623,10 @@ mod tests {
 
     #[test]
     fn distinct_text_values_ignores_non_text() {
-        let values = vec![value(
-            Some(AttributeValue::Numeric(NumericValue::Exact(5.0))),
-            text("Note"),
-        )];
+        let values = vec![
+            value(Some(AttributeValue::Numeric(NumericValue::Exact(5.0)))),
+            value(text("Note")),
+        ];
         assert_eq!(distinct_text_values(&values), vec!["Note".to_string()]);
     }
 }
