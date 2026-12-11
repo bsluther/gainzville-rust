@@ -15,6 +15,9 @@ A second round of research, on how generators should handle validity that depend
 the world, is in [generation research](./source-2026-12-08-generation-research.md). It has not been
 folded into this RFD yet. It bears directly on
 [generation architecture](../../generation-architecture.md).
+A related discussion, on whether the generators should be an `Arbitrary` trait or plain functions
+that take their references as arguments, is in
+[Arbitrary trait discussion](./source-2026-12-11-arbitrary-trait-discussion.md). Also not folded in.
 
 Related: [RFD 4](../0004-actions/0004-actions.md) (how mutators organize their checks),
 [properties](../../properties.md) (the working list of properties),
