@@ -2034,7 +2034,7 @@ public func FfiConverterTypeDeleteEntryRecursive_lower(_ value: DeleteEntryRecur
 
 
 /**
- * Distinct text values previously entered for an attribute (plan ∪ actual), sorted — the
+ * Distinct text values previously entered for an attribute, sorted — the
  * source for a text attribute's input autocomplete.
  */
 public struct DistinctTextValuesForAttribute: Equatable, Hashable {
@@ -2503,20 +2503,18 @@ public struct LengthAttributePair: Equatable, Hashable {
     public var name: String
     public var config: LengthConfig
     public var indexFloat: Double?
-    public var plan: LengthValue?
-    public var actual: LengthValue?
+    public var value: LengthValue?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(attrId: Uuid, entryId: Uuid, ownerId: Uuid, name: String, config: LengthConfig, indexFloat: Double?, plan: LengthValue?, actual: LengthValue?) {
+    public init(attrId: Uuid, entryId: Uuid, ownerId: Uuid, name: String, config: LengthConfig, indexFloat: Double?, value: LengthValue?) {
         self.attrId = attrId
         self.entryId = entryId
         self.ownerId = ownerId
         self.name = name
         self.config = config
         self.indexFloat = indexFloat
-        self.plan = plan
-        self.actual = actual
+        self.value = value
     }
 
     
@@ -2541,8 +2539,7 @@ public struct FfiConverterTypeLengthAttributePair: FfiConverterRustBuffer {
                 name: FfiConverterString.read(from: &buf), 
                 config: FfiConverterTypeLengthConfig.read(from: &buf), 
                 indexFloat: FfiConverterOptionDouble.read(from: &buf), 
-                plan: FfiConverterOptionTypeLengthValue.read(from: &buf), 
-                actual: FfiConverterOptionTypeLengthValue.read(from: &buf)
+                value: FfiConverterOptionTypeLengthValue.read(from: &buf)
         )
     }
 
@@ -2553,8 +2550,7 @@ public struct FfiConverterTypeLengthAttributePair: FfiConverterRustBuffer {
         FfiConverterString.write(value.name, into: &buf)
         FfiConverterTypeLengthConfig.write(value.config, into: &buf)
         FfiConverterOptionDouble.write(value.indexFloat, into: &buf)
-        FfiConverterOptionTypeLengthValue.write(value.plan, into: &buf)
-        FfiConverterOptionTypeLengthValue.write(value.actual, into: &buf)
+        FfiConverterOptionTypeLengthValue.write(value.value, into: &buf)
     }
 }
 
@@ -2858,20 +2854,18 @@ public struct MassAttributePair: Equatable, Hashable {
     public var name: String
     public var config: MassConfig
     public var indexFloat: Double?
-    public var plan: MassValue?
-    public var actual: MassValue?
+    public var value: MassValue?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(attrId: Uuid, entryId: Uuid, ownerId: Uuid, name: String, config: MassConfig, indexFloat: Double?, plan: MassValue?, actual: MassValue?) {
+    public init(attrId: Uuid, entryId: Uuid, ownerId: Uuid, name: String, config: MassConfig, indexFloat: Double?, value: MassValue?) {
         self.attrId = attrId
         self.entryId = entryId
         self.ownerId = ownerId
         self.name = name
         self.config = config
         self.indexFloat = indexFloat
-        self.plan = plan
-        self.actual = actual
+        self.value = value
     }
 
     
@@ -2896,8 +2890,7 @@ public struct FfiConverterTypeMassAttributePair: FfiConverterRustBuffer {
                 name: FfiConverterString.read(from: &buf), 
                 config: FfiConverterTypeMassConfig.read(from: &buf), 
                 indexFloat: FfiConverterOptionDouble.read(from: &buf), 
-                plan: FfiConverterOptionTypeMassValue.read(from: &buf), 
-                actual: FfiConverterOptionTypeMassValue.read(from: &buf)
+                value: FfiConverterOptionTypeMassValue.read(from: &buf)
         )
     }
 
@@ -2908,8 +2901,7 @@ public struct FfiConverterTypeMassAttributePair: FfiConverterRustBuffer {
         FfiConverterString.write(value.name, into: &buf)
         FfiConverterTypeMassConfig.write(value.config, into: &buf)
         FfiConverterOptionDouble.write(value.indexFloat, into: &buf)
-        FfiConverterOptionTypeMassValue.write(value.plan, into: &buf)
-        FfiConverterOptionTypeMassValue.write(value.actual, into: &buf)
+        FfiConverterOptionTypeMassValue.write(value.value, into: &buf)
     }
 }
 
@@ -3102,20 +3094,18 @@ public struct MultiselectAttributePair: Equatable, Hashable {
     public var name: String
     public var config: MultiselectConfig
     public var indexString: String?
-    public var plan: [String]?
-    public var actual: [String]?
+    public var value: [String]?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(attrId: Uuid, entryId: Uuid, ownerId: Uuid, name: String, config: MultiselectConfig, indexString: String?, plan: [String]?, actual: [String]?) {
+    public init(attrId: Uuid, entryId: Uuid, ownerId: Uuid, name: String, config: MultiselectConfig, indexString: String?, value: [String]?) {
         self.attrId = attrId
         self.entryId = entryId
         self.ownerId = ownerId
         self.name = name
         self.config = config
         self.indexString = indexString
-        self.plan = plan
-        self.actual = actual
+        self.value = value
     }
 
     
@@ -3140,8 +3130,7 @@ public struct FfiConverterTypeMultiselectAttributePair: FfiConverterRustBuffer {
                 name: FfiConverterString.read(from: &buf), 
                 config: FfiConverterTypeMultiselectConfig.read(from: &buf), 
                 indexString: FfiConverterOptionString.read(from: &buf), 
-                plan: FfiConverterOptionSequenceString.read(from: &buf), 
-                actual: FfiConverterOptionSequenceString.read(from: &buf)
+                value: FfiConverterOptionSequenceString.read(from: &buf)
         )
     }
 
@@ -3152,8 +3141,7 @@ public struct FfiConverterTypeMultiselectAttributePair: FfiConverterRustBuffer {
         FfiConverterString.write(value.name, into: &buf)
         FfiConverterTypeMultiselectConfig.write(value.config, into: &buf)
         FfiConverterOptionString.write(value.indexString, into: &buf)
-        FfiConverterOptionSequenceString.write(value.plan, into: &buf)
-        FfiConverterOptionSequenceString.write(value.actual, into: &buf)
+        FfiConverterOptionSequenceString.write(value.value, into: &buf)
     }
 }
 
@@ -3234,20 +3222,18 @@ public struct NumericAttributePair: Equatable, Hashable {
     public var name: String
     public var config: NumericConfig
     public var indexFloat: Double?
-    public var plan: NumericValue?
-    public var actual: NumericValue?
+    public var value: NumericValue?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(attrId: Uuid, entryId: Uuid, ownerId: Uuid, name: String, config: NumericConfig, indexFloat: Double?, plan: NumericValue?, actual: NumericValue?) {
+    public init(attrId: Uuid, entryId: Uuid, ownerId: Uuid, name: String, config: NumericConfig, indexFloat: Double?, value: NumericValue?) {
         self.attrId = attrId
         self.entryId = entryId
         self.ownerId = ownerId
         self.name = name
         self.config = config
         self.indexFloat = indexFloat
-        self.plan = plan
-        self.actual = actual
+        self.value = value
     }
 
     
@@ -3272,8 +3258,7 @@ public struct FfiConverterTypeNumericAttributePair: FfiConverterRustBuffer {
                 name: FfiConverterString.read(from: &buf), 
                 config: FfiConverterTypeNumericConfig.read(from: &buf), 
                 indexFloat: FfiConverterOptionDouble.read(from: &buf), 
-                plan: FfiConverterOptionTypeNumericValue.read(from: &buf), 
-                actual: FfiConverterOptionTypeNumericValue.read(from: &buf)
+                value: FfiConverterOptionTypeNumericValue.read(from: &buf)
         )
     }
 
@@ -3284,8 +3269,7 @@ public struct FfiConverterTypeNumericAttributePair: FfiConverterRustBuffer {
         FfiConverterString.write(value.name, into: &buf)
         FfiConverterTypeNumericConfig.write(value.config, into: &buf)
         FfiConverterOptionDouble.write(value.indexFloat, into: &buf)
-        FfiConverterOptionTypeNumericValue.write(value.plan, into: &buf)
-        FfiConverterOptionTypeNumericValue.write(value.actual, into: &buf)
+        FfiConverterOptionTypeNumericValue.write(value.value, into: &buf)
     }
 }
 
@@ -3491,20 +3475,18 @@ public struct SelectAttributePair: Equatable, Hashable {
     public var name: String
     public var config: SelectConfig
     public var indexString: String?
-    public var plan: SelectValue?
-    public var actual: SelectValue?
+    public var value: SelectValue?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(attrId: Uuid, entryId: Uuid, ownerId: Uuid, name: String, config: SelectConfig, indexString: String?, plan: SelectValue?, actual: SelectValue?) {
+    public init(attrId: Uuid, entryId: Uuid, ownerId: Uuid, name: String, config: SelectConfig, indexString: String?, value: SelectValue?) {
         self.attrId = attrId
         self.entryId = entryId
         self.ownerId = ownerId
         self.name = name
         self.config = config
         self.indexString = indexString
-        self.plan = plan
-        self.actual = actual
+        self.value = value
     }
 
     
@@ -3529,8 +3511,7 @@ public struct FfiConverterTypeSelectAttributePair: FfiConverterRustBuffer {
                 name: FfiConverterString.read(from: &buf), 
                 config: FfiConverterTypeSelectConfig.read(from: &buf), 
                 indexString: FfiConverterOptionString.read(from: &buf), 
-                plan: FfiConverterOptionTypeSelectValue.read(from: &buf), 
-                actual: FfiConverterOptionTypeSelectValue.read(from: &buf)
+                value: FfiConverterOptionTypeSelectValue.read(from: &buf)
         )
     }
 
@@ -3541,8 +3522,7 @@ public struct FfiConverterTypeSelectAttributePair: FfiConverterRustBuffer {
         FfiConverterString.write(value.name, into: &buf)
         FfiConverterTypeSelectConfig.write(value.config, into: &buf)
         FfiConverterOptionString.write(value.indexString, into: &buf)
-        FfiConverterOptionTypeSelectValue.write(value.plan, into: &buf)
-        FfiConverterOptionTypeSelectValue.write(value.actual, into: &buf)
+        FfiConverterOptionTypeSelectValue.write(value.value, into: &buf)
     }
 }
 
@@ -3737,20 +3717,18 @@ public struct TextAttributePair: Equatable, Hashable {
     public var name: String
     public var config: TextConfig
     public var indexString: String?
-    public var plan: String?
-    public var actual: String?
+    public var value: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(attrId: Uuid, entryId: Uuid, ownerId: Uuid, name: String, config: TextConfig, indexString: String?, plan: String?, actual: String?) {
+    public init(attrId: Uuid, entryId: Uuid, ownerId: Uuid, name: String, config: TextConfig, indexString: String?, value: String?) {
         self.attrId = attrId
         self.entryId = entryId
         self.ownerId = ownerId
         self.name = name
         self.config = config
         self.indexString = indexString
-        self.plan = plan
-        self.actual = actual
+        self.value = value
     }
 
     
@@ -3775,8 +3753,7 @@ public struct FfiConverterTypeTextAttributePair: FfiConverterRustBuffer {
                 name: FfiConverterString.read(from: &buf), 
                 config: FfiConverterTypeTextConfig.read(from: &buf), 
                 indexString: FfiConverterOptionString.read(from: &buf), 
-                plan: FfiConverterOptionString.read(from: &buf), 
-                actual: FfiConverterOptionString.read(from: &buf)
+                value: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -3787,8 +3764,7 @@ public struct FfiConverterTypeTextAttributePair: FfiConverterRustBuffer {
         FfiConverterString.write(value.name, into: &buf)
         FfiConverterTypeTextConfig.write(value.config, into: &buf)
         FfiConverterOptionString.write(value.indexString, into: &buf)
-        FfiConverterOptionString.write(value.plan, into: &buf)
-        FfiConverterOptionString.write(value.actual, into: &buf)
+        FfiConverterOptionString.write(value.value, into: &buf)
     }
 }
 
@@ -3924,16 +3900,14 @@ public struct UpdateAttributeValue: Equatable, Hashable {
     public var actorId: Uuid
     public var entryId: Uuid
     public var attributeId: Uuid
-    public var field: ValueField
     public var value: AttributeValue?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(actorId: Uuid, entryId: Uuid, attributeId: Uuid, field: ValueField, value: AttributeValue?) {
+    public init(actorId: Uuid, entryId: Uuid, attributeId: Uuid, value: AttributeValue?) {
         self.actorId = actorId
         self.entryId = entryId
         self.attributeId = attributeId
-        self.field = field
         self.value = value
     }
 
@@ -3956,7 +3930,6 @@ public struct FfiConverterTypeUpdateAttributeValue: FfiConverterRustBuffer {
                 actorId: FfiConverterTypeUuid.read(from: &buf), 
                 entryId: FfiConverterTypeUuid.read(from: &buf), 
                 attributeId: FfiConverterTypeUuid.read(from: &buf), 
-                field: FfiConverterTypeValueField.read(from: &buf), 
                 value: FfiConverterOptionTypeAttributeValue.read(from: &buf)
         )
     }
@@ -3965,7 +3938,6 @@ public struct FfiConverterTypeUpdateAttributeValue: FfiConverterRustBuffer {
         FfiConverterTypeUuid.write(value.actorId, into: &buf)
         FfiConverterTypeUuid.write(value.entryId, into: &buf)
         FfiConverterTypeUuid.write(value.attributeId, into: &buf)
-        FfiConverterTypeValueField.write(value.field, into: &buf)
         FfiConverterOptionTypeAttributeValue.write(value.value, into: &buf)
     }
 }
@@ -4165,18 +4137,16 @@ public struct Value: Equatable, Hashable {
     public var attributeId: Uuid
     public var indexFloat: Double?
     public var indexString: String?
-    public var plan: AttributeValue?
-    public var actual: AttributeValue?
+    public var value: AttributeValue?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(entryId: Uuid, attributeId: Uuid, indexFloat: Double?, indexString: String?, plan: AttributeValue?, actual: AttributeValue?) {
+    public init(entryId: Uuid, attributeId: Uuid, indexFloat: Double?, indexString: String?, value: AttributeValue?) {
         self.entryId = entryId
         self.attributeId = attributeId
         self.indexFloat = indexFloat
         self.indexString = indexString
-        self.plan = plan
-        self.actual = actual
+        self.value = value
     }
 
     
@@ -4199,8 +4169,7 @@ public struct FfiConverterTypeValue: FfiConverterRustBuffer {
                 attributeId: FfiConverterTypeUuid.read(from: &buf), 
                 indexFloat: FfiConverterOptionDouble.read(from: &buf), 
                 indexString: FfiConverterOptionString.read(from: &buf), 
-                plan: FfiConverterOptionTypeAttributeValue.read(from: &buf), 
-                actual: FfiConverterOptionTypeAttributeValue.read(from: &buf)
+                value: FfiConverterOptionTypeAttributeValue.read(from: &buf)
         )
     }
 
@@ -4209,8 +4178,7 @@ public struct FfiConverterTypeValue: FfiConverterRustBuffer {
         FfiConverterTypeUuid.write(value.attributeId, into: &buf)
         FfiConverterOptionDouble.write(value.indexFloat, into: &buf)
         FfiConverterOptionString.write(value.indexString, into: &buf)
-        FfiConverterOptionTypeAttributeValue.write(value.plan, into: &buf)
-        FfiConverterOptionTypeAttributeValue.write(value.actual, into: &buf)
+        FfiConverterOptionTypeAttributeValue.write(value.value, into: &buf)
     }
 }
 
@@ -6553,73 +6521,6 @@ public func FfiConverterTypeTextChange_lift(_ buf: RustBuffer) throws -> TextCha
 #endif
 public func FfiConverterTypeTextChange_lower(_ value: TextChange) -> RustBuffer {
     return FfiConverterTypeTextChange.lower(value)
-}
-
-
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
-
-public enum ValueField: Equatable, Hashable {
-    
-    case plan
-    case actual
-
-
-
-
-
-}
-
-#if compiler(>=6)
-extension ValueField: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeValueField: FfiConverterRustBuffer {
-    typealias SwiftType = ValueField
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ValueField {
-        let variant: Int32 = try readInt(&buf)
-        switch variant {
-        
-        case 1: return .plan
-        
-        case 2: return .actual
-        
-        default: throw UniffiInternalError.unexpectedEnumCase
-        }
-    }
-
-    public static func write(_ value: ValueField, into buf: inout [UInt8]) {
-        switch value {
-        
-        
-        case .plan:
-            writeInt(&buf, Int32(1))
-        
-        
-        case .actual:
-            writeInt(&buf, Int32(2))
-        
-        }
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeValueField_lift(_ buf: RustBuffer) throws -> ValueField {
-    return try FfiConverterTypeValueField.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeValueField_lower(_ value: ValueField) -> RustBuffer {
-    return FfiConverterTypeValueField.lower(value)
 }
 
 

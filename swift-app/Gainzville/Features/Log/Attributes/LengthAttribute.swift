@@ -37,17 +37,17 @@ struct LengthAttribute: View {
     private var focusToken: String { "\(entry.id)/\(pair.attrId)" }
 
     private var storedIsRange: Bool {
-        if case .range = pair.actual { return true }
+        if case .range = pair.value { return true }
         return false
     }
 
     private var isRangeMode: Bool { modeOverride ?? storedIsRange }
 
-    /// Mirrors `LengthAttributePair::display_unit()` from core — the actual
-    /// value's unit, else the plan's, else the config default — with the
-    /// session's picked-but-uncommitted unit layered on top.
+    /// Mirrors `LengthAttributePair::display_unit()` from core — the value's
+    /// unit, else the config default — with the session's
+    /// picked-but-uncommitted unit layered on top.
     private var displayUnit: LengthUnit {
-        unitOverride ?? pair.actual?.unit ?? pair.plan?.unit ?? pair.config.defaultUnit
+        unitOverride ?? pair.value?.unit ?? pair.config.defaultUnit
     }
 
     // The bar actions for this attribute, defined once and rendered identically
@@ -80,7 +80,7 @@ struct LengthAttribute: View {
             AttributePopoverClicks.install()
             #endif
         }
-        .onChange(of: pair.actual) { _, _ in
+        .onChange(of: pair.value) { _, _ in
             // Skip mid-edit to avoid clobbering keystrokes.
             guard focusedField == nil else { return }
             modeOverride = nil
@@ -197,13 +197,12 @@ struct LengthAttribute: View {
             // Collapse to min: the live min field where it parses, else the
             // stored range min. Nothing to write when the range was never
             // committed.
-            if case .range(let unit, let lo, _) = pair.actual {
+            if case .range(let unit, let lo, _) = pair.value {
                 let collapsed = LengthMeasurement(unit: unit, value: parse(minValue) ?? lo)
                 minValue = format(collapsed.value)
                 gv?.updateAttributeValue(
                     entryId: entry.id,
                     attributeId: pair.attrId,
-                    field: .actual,
                     value: .length(.exact(collapsed))
                 )
             }
@@ -225,9 +224,8 @@ struct LengthAttribute: View {
 
     /// Switch the editor (and any current value) to `unit`. The value being
     /// re-united is whatever the user sees: a parseable pending edit when one
-    /// exists, else the stored actual. Conversion happens in core
+    /// exists, else the stored value. Conversion happens in core
     /// (`LengthValue::converted_to` via FFI), rounded to the 2-decimal cap.
-    /// Plan values are left alone for now.
     private func selectUnit(_ unit: LengthUnit) {
         guard unit != displayUnit else { return }
         debounceTask?.cancel()
@@ -238,7 +236,7 @@ struct LengthAttribute: View {
         // An emptied field has nothing to convert; the clear itself still
         // dispatches on blur via the normal flush path.
         case .clear: current = nil
-        case nil: current = pair.actual
+        case nil: current = pair.value
         }
         unitOverride = unit
         guard let current else { return }
@@ -258,7 +256,6 @@ struct LengthAttribute: View {
         gv?.updateAttributeValue(
             entryId: entry.id,
             attributeId: pair.attrId,
-            field: .actual,
             value: .length(converted)
         )
     }
@@ -266,7 +263,7 @@ struct LengthAttribute: View {
     // MARK: - Sync cache → shadow
 
     private func syncEditState() {
-        switch pair.actual {
+        switch pair.value {
         case nil:
             minValue = ""
             maxValue = ""
@@ -304,13 +301,12 @@ struct LengthAttribute: View {
         case nil:
             return false
         case .clear:
-            gv?.clearAttributeValue(entryId: entry.id, attributeId: pair.attrId, field: .actual)
+            gv?.clearAttributeValue(entryId: entry.id, attributeId: pair.attrId)
             return true
         case .set(let value):
             gv?.updateAttributeValue(
                 entryId: entry.id,
                 attributeId: pair.attrId,
-                field: .actual,
                 value: .length(value)
             )
             return true
@@ -325,7 +321,7 @@ struct LengthAttribute: View {
             return .set(range)
         }
         if minValue.trimmingCharacters(in: .whitespaces).isEmpty {
-            return pair.actual == nil ? nil : .clear
+            return pair.value == nil ? nil : .clear
         }
         guard let parsed = parse(minValue) else { return nil }
         let new = LengthMeasurement(unit: displayUnit, value: parsed)
@@ -359,12 +355,12 @@ struct LengthAttribute: View {
     }
 
     private func sameAsCurrentExact(_ new: LengthMeasurement) -> Bool {
-        guard case .exact(let cur) = pair.actual else { return false }
+        guard case .exact(let cur) = pair.value else { return false }
         return cur == new
     }
 
     private func sameAsCurrentRange(unit: LengthUnit, min: Double, max: Double) -> Bool {
-        guard case .range(let curUnit, let curMin, let curMax) = pair.actual else { return false }
+        guard case .range(let curUnit, let curMin, let curMax) = pair.value else { return false }
         return curUnit == unit && curMin == min && curMax == max
     }
 

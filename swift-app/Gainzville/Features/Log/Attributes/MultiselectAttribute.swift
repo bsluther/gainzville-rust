@@ -41,7 +41,7 @@ struct MultiselectAttribute: View {
         return pair.config.options.filter { set.contains($0) }
     }
 
-    private var selectedSet: Set<String> { Set(pair.actual ?? []) }
+    private var selectedSet: Set<String> { Set(pair.value ?? []) }
 
     var body: some View {
         AttributeRow(label: pair.name) {
@@ -99,7 +99,7 @@ struct MultiselectAttribute: View {
             // Clear only when there's a selection to clear, matching select.
             clear: selected.isEmpty ? nil : {
                 gv?.clearAttributeValue(
-                    entryId: entry.id, attributeId: pair.attrId, field: .actual)
+                    entryId: entry.id, attributeId: pair.attrId)
                 isPresented = false
             },
             remove: {
@@ -122,12 +122,11 @@ struct MultiselectAttribute: View {
         let ordered = pair.config.options.filter { set.contains($0) }
         if ordered.isEmpty {
             gv?.clearAttributeValue(
-                entryId: entry.id, attributeId: pair.attrId, field: .actual)
+                entryId: entry.id, attributeId: pair.attrId)
         } else {
             gv?.updateAttributeValue(
                 entryId: entry.id,
                 attributeId: pair.attrId,
-                field: .actual,
                 value: .multiselect(ordered)
             )
         }

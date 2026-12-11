@@ -422,7 +422,7 @@ impl QueryExecutor<FindValueByKey> for SqliteQueryExecutor<'_> {
         query: FindValueByKey,
     ) -> Result<<FindValueByKey as Query>::Response> {
         sqlx::query_as::<_, crate::rows::ValueRow>(
-            "SELECT entry_id, attribute_id, plan, actual, index_float, index_string FROM attribute_values WHERE entry_id = ? AND attribute_id = ?",
+            "SELECT entry_id, attribute_id, value, index_float, index_string FROM attribute_values WHERE entry_id = ? AND attribute_id = ?",
         )
         .bind(crate::columns::UuidColumn(query.entry_id))
         .bind(crate::columns::UuidColumn(query.attribute_id))
@@ -439,7 +439,7 @@ impl QueryExecutor<FindValuesForEntry> for SqliteQueryExecutor<'_> {
         query: FindValuesForEntry,
     ) -> Result<<FindValuesForEntry as Query>::Response> {
         sqlx::query_as::<_, crate::rows::ValueRow>(
-            "SELECT entry_id, attribute_id, plan, actual, index_float, index_string FROM attribute_values WHERE entry_id = ?",
+            "SELECT entry_id, attribute_id, value, index_float, index_string FROM attribute_values WHERE entry_id = ?",
         )
         .bind(crate::columns::UuidColumn(query.entry_id))
         .fetch_all(&mut *self.conn)
@@ -459,7 +459,7 @@ impl QueryExecutor<FindValuesForEntries> for SqliteQueryExecutor<'_> {
             return Ok(vec![]);
         }
         let mut builder = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
-            "SELECT entry_id, attribute_id, plan, actual, index_float, index_string FROM attribute_values WHERE entry_id IN (",
+            "SELECT entry_id, attribute_id, value, index_float, index_string FROM attribute_values WHERE entry_id IN (",
         );
         let mut separated = builder.separated(", ");
         for id in &query.entry_ids {
@@ -489,7 +489,7 @@ impl QueryExecutor<FindAttributePairsForEntry> for SqliteQueryExecutor<'_> {
                 a.name as attr_name, a.description as attr_description,
                 a.data_type as attr_data_type,
                 a.config as attr_config,
-                v.entry_id, v.attribute_id, v.plan, v.actual,
+                v.entry_id, v.attribute_id, v.value,
                 v.index_float, v.index_string
             FROM attribute_values v
             INNER JOIN attributes a ON v.attribute_id = a.id
@@ -512,7 +512,7 @@ impl QueryExecutor<DistinctTextValuesForAttribute> for SqliteQueryExecutor<'_> {
         query: DistinctTextValuesForAttribute,
     ) -> Result<<DistinctTextValuesForAttribute as Query>::Response> {
         let values = sqlx::query_as::<_, crate::rows::ValueRow>(
-            "SELECT entry_id, attribute_id, plan, actual, index_float, index_string FROM attribute_values WHERE attribute_id = ?",
+            "SELECT entry_id, attribute_id, value, index_float, index_string FROM attribute_values WHERE attribute_id = ?",
         )
         .bind(crate::columns::UuidColumn(query.attribute_id))
         .fetch_all(&mut *self.conn)
@@ -586,7 +586,7 @@ impl QueryExecutor<SnapshotAll> for SqliteQueryExecutor<'_> {
             .collect::<Result<Vec<_>>>()?;
 
         let values = sqlx::query_as::<_, crate::rows::ValueRow>(
-            "SELECT entry_id, attribute_id, plan, actual, index_float, index_string FROM attribute_values",
+            "SELECT entry_id, attribute_id, value, index_float, index_string FROM attribute_values",
         )
         .fetch_all(&mut *tx)
         .await

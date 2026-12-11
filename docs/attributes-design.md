@@ -17,30 +17,26 @@
 - Client-side attribute counts are small (thousands), so scanning is fine
 - Postgres GIN indexes available if upgraded to JSONB later
 
-### Planned vs Actual Values
+### One value per entry-attribute pair
 
-**Decision**: Two nullable JSON-as-TEXT columns on a single row per entry-attribute pair.
+**Decision**: One row per entry-attribute pair with a single nullable JSON-as-TEXT `value` column. An attribute value is one value of the attribute's type; it carries no notion of planning.
 
-**Considered**:
-- Splitting the entry itself into planned/actual: too disruptive, plan and actual need to live visually within a single entry
-- Two rows with a `kind` discriminator: more flexible but doubles rows and complicates the common "show both" query
-- Two JSON columns (`plan`, `actual`): simpler, one row = one entry-attribute pair, one query gets both, storage efficient since most rows have only one populated
-
-**No CHECK constraint on planned/actual.** Both columns are independently nullable. The value row itself represents the entry-attribute relationship, giving three states:
+**The value column is nullable.** The value row itself represents the entry-attribute relationship, giving three states:
 1. **No row** — entry does not have this attribute
-2. **Row exists, both null** — entry has this attribute but no values yet (e.g. user added attribute, hasn't filled it in)
-3. **Row exists, one or both non-null** — entry has planned and/or actual values
+2. **Row exists, value null** — entry has this attribute but no value yet (e.g. user added attribute, hasn't filled it in)
+3. **Row exists, value non-null** — entry has a value for this attribute
 
-State 2 is needed because users can add/remove attributes per entry independently of the activity's defaults, so the value row is the only place that records "this entry has attribute X." A CHECK requiring at least one non-null column would prevent state 2 and require a separate junction table to track entry-attribute membership.
+State 2 is needed because users can add/remove attributes per entry independently of the activity's defaults, so the value row is the only place that records "this entry has attribute X." A NOT NULL constraint would prevent state 2 and require a separate junction table to track entry-attribute membership.
+
+**History**: until 2026-12-11 a value row held two columns, `plan` and `actual`, so every attribute value was a planned/actual pair. That split was removed: it put planning inside the lowest-level building block, the app only ever read and wrote `actual`, and templates and defaults had to pick a side. Whether an entry is planned or done is recorded on the entry (`Entry.is_complete`); how richer planning is modeled is still open. See [RFD 1](./rfd/0001-plan-actual/0001-plan-actual.md) for the reasoning and prior-art research.
 
 ### Index Columns
 
-**Decision**: Index columns derive from `actual` only. If no actual exists, index columns are null.
+**Decision**: Index columns derive from the value. If the value is null, index columns are null.
 
-- Avoids conditional "which value do I index" logic in mutators
-- Hot-path queries (max load, longest run, etc.) are against actuals
-- Planning queries filter by entry timestamps and read JSON directly, don't need indexed aggregation
-- Can add `planned_index_float` / `planned_index_string` later if needed
+- Hot-path queries (max load, longest run, etc.) read one column, always in base units
+
+Not implemented yet: nothing derives the index columns today (accepted debt, see [RFD 5](./rfd/0005-testing/0005-testing.md)).
 
 ### Multiselect Indexing
 
@@ -122,16 +118,13 @@ A handful of UX questions were raised while building the first round of attribut
 - **Inverted ranges (min > max) hold during the debounce window and swap at blur/commit.** Select swaps at pick-commit (filtering the option list instead would deadlock raising min past the stored max). Mass swaps too — a range's endpoints share one unit, so the comparison needs no conversion (and core validates min ≤ max on write).
 
 ### Clear-value semantics (implemented)
-`UpdateAttributeValue` takes an optional value, so a `None` write empties the field while keeping the attribute attached. Two paths reach it: the action bar's *Clear*, and emptying a numeric/mass exact input (the commit clears on debounce/blur rather than writing `0`, preserving the "intentionally zero" vs "cleared" distinction — zero requires typing `0`). An incomplete range still commits nothing; blur abandons it and resyncs from the stored value.
+`UpdateAttributeValue` takes an optional value, so a `None` write empties the value while keeping the attribute attached. Two paths reach it: the action bar's *Clear*, and emptying a numeric/mass exact input (the commit clears on debounce/blur rather than writing `0`, preserving the "intentionally zero" vs "cleared" distinction — zero requires typing `0`). An incomplete range still commits nothing; blur abandons it and resyncs from the stored value.
 
 ### Adding/removing attributes per entry (implemented)
 A user can add or remove an attribute on any entry (log or template). `AttachValue { entry_id, attribute_id }` seeds the attribute's config default into a new value row — reaching state 3, or state 2 when the config default is `None`; `DeleteAttributeValue` removes the row. Both are idempotent (no-op if already attached / already absent), and both are in core + FFI. The picker is `EditAttributesView` (the entry menu's "Edit attributes"), which lists the owner's attributes with a per-entry toggle and, when the entry has an activity, a per-activity (template) toggle. `FindAttributePairsForEntry` still returns only existing value rows, which is correct now that attaching always creates one.
 
 ### Per-entry attribute order
 `EntryJoin.attributes` is a `HashMap<Uuid, AttributePair>` (unordered). The Swift `AttributesSection` sorts by `attribute.name` ASCII as a placeholder. A real solution likely stores a per-entry-attribute order — either a `display_order` column on `values`, an array on the entry, or a separate ordering table. The figma shows deliberate orderings (Sets/Reps/Load) that name-sort doesn't preserve.
-
-### Plan vs Actual toggle
-`Value` carries both `plan` and `actual`. The figma shows a Plan/Log toggle on the entry; the data model is ready, but the toggle UI isn't built. `FfiUpdateAttributeValue.field` is plumbed through; the Swift editors hardcode `field: .actual` and would change to read a binding when the toggle exists.
 
 ### Per-attribute focus state (implemented as the action bar)
 Per-attribute controls live in the focused attribute's action bar (keyboard accessory on iOS, popover on macOS, sheet header for picker kinds) rather than a permanent per-row menu. *Clear*, *Remove*, *Range vs. exact*, and *Units* are wired. Mid-session presentation changes (the Range checkbox) reach the bar through `AttributeBarPublisher`, which re-publishes when an action's value-state changes — actions carry presentation as data and compare with a closure-blind `Equatable`.

@@ -10,7 +10,7 @@ use gv_core::{
         CreateEntry, CreateEntryFromActivity, CreateUser, CreateValue, DeleteAttributeValue,
         DeleteEntryRecursive, DuplicateEntry, EntryChange, LengthChange, MassChange, MoveEntry,
         NumericChange, SelectChange, TextChange, UpdateAttribute, UpdateAttributeValue,
-        UpdateEntry, UpdateEntryCompletion, ValueField,
+        UpdateEntry, UpdateEntryCompletion,
     },
     models::{
         activity::{Activity, ActivityName},
@@ -322,8 +322,7 @@ pub struct Value {
     pub attribute_id: Uuid,
     pub index_float: Option<f64>,
     pub index_string: Option<String>,
-    pub plan: Option<AttributeValue>,
-    pub actual: Option<AttributeValue>,
+    pub value: Option<AttributeValue>,
 }
 
 // --- AttributePair ---
@@ -336,8 +335,7 @@ pub struct NumericAttributePair {
     pub name: String,
     pub config: NumericConfig,
     pub index_float: Option<f64>,
-    pub plan: Option<NumericValue>,
-    pub actual: Option<NumericValue>,
+    pub value: Option<NumericValue>,
 }
 
 #[uniffi::remote(Record)]
@@ -348,8 +346,7 @@ pub struct SelectAttributePair {
     pub name: String,
     pub config: SelectConfig,
     pub index_string: Option<String>,
-    pub plan: Option<SelectValue>,
-    pub actual: Option<SelectValue>,
+    pub value: Option<SelectValue>,
 }
 
 #[uniffi::remote(Record)]
@@ -360,8 +357,7 @@ pub struct MultiselectAttributePair {
     pub name: String,
     pub config: MultiselectConfig,
     pub index_string: Option<String>,
-    pub plan: Option<Vec<String>>,
-    pub actual: Option<Vec<String>>,
+    pub value: Option<Vec<String>>,
 }
 
 #[uniffi::remote(Record)]
@@ -372,8 +368,7 @@ pub struct MassAttributePair {
     pub name: String,
     pub config: MassConfig,
     pub index_float: Option<f64>,
-    pub plan: Option<MassValue>,
-    pub actual: Option<MassValue>,
+    pub value: Option<MassValue>,
 }
 
 #[uniffi::remote(Record)]
@@ -384,8 +379,7 @@ pub struct LengthAttributePair {
     pub name: String,
     pub config: LengthConfig,
     pub index_float: Option<f64>,
-    pub plan: Option<LengthValue>,
-    pub actual: Option<LengthValue>,
+    pub value: Option<LengthValue>,
 }
 
 #[uniffi::remote(Record)]
@@ -396,8 +390,7 @@ pub struct TextAttributePair {
     pub name: String,
     pub config: TextConfig,
     pub index_string: Option<String>,
-    pub plan: Option<String>,
-    pub actual: Option<String>,
+    pub value: Option<String>,
 }
 
 #[uniffi::remote(Enum)]
@@ -471,7 +464,7 @@ pub struct FindAttributesByOwner {
 }
 
 #[uniffi::remote(Record)]
-/// Distinct text values previously entered for an attribute (plan ∪ actual), sorted — the
+/// Distinct text values previously entered for an attribute, sorted — the
 /// source for a text attribute's input autocomplete.
 pub struct DistinctTextValuesForAttribute {
     pub attribute_id: Uuid,
@@ -651,18 +644,11 @@ pub struct UpdateEntryCompletion {
     pub is_complete: bool,
 }
 
-#[uniffi::remote(Enum)]
-pub enum ValueField {
-    Plan,
-    Actual,
-}
-
 #[uniffi::remote(Record)]
 pub struct UpdateAttributeValue {
     pub actor_id: Uuid,
     pub entry_id: Uuid,
     pub attribute_id: Uuid,
-    pub field: ValueField,
     pub value: Option<AttributeValue>,
 }
 

@@ -196,22 +196,20 @@ extension GvClient {
     func updateAttributeValue(
         entryId: String,
         attributeId: String,
-        field: ValueField,
         value: AttributeValue?
     ) {
         run(.updateAttributeValue(UpdateAttributeValue(
             actorId: SYSTEM_ACTOR_ID,
             entryId: entryId,
             attributeId: attributeId,
-            field: field,
             value: value
         )))
     }
 
-    /// Empty a value's field (`plan`/`actual`) while keeping the attribute
-    /// attached — `UpdateAttributeValue` with a `nil` value.
-    func clearAttributeValue(entryId: String, attributeId: String, field: ValueField) {
-        updateAttributeValue(entryId: entryId, attributeId: attributeId, field: field, value: nil)
+    /// Empty a value while keeping the attribute attached —
+    /// `UpdateAttributeValue` with a `nil` value.
+    func clearAttributeValue(entryId: String, attributeId: String) {
+        updateAttributeValue(entryId: entryId, attributeId: attributeId, value: nil)
     }
 
     /// Attach an attribute to an entry (creates its value row).

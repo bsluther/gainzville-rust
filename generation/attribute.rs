@@ -204,10 +204,7 @@ impl Arbitrary for Value {
             ),
         };
 
-        let plan = maybe(rng, 0.5, |rng| {
-            AttributeValue::arbitrary_from(rng, context, &config)
-        });
-        let actual = maybe(rng, 0.5, |rng| {
+        let value = maybe(rng, 0.5, |rng| {
             AttributeValue::arbitrary_from(rng, context, &config)
         });
         // TODO: generate appropriate index_float / index_string based on attribute config.
@@ -216,8 +213,7 @@ impl Arbitrary for Value {
             attribute_id,
             index_float: None,
             index_string: None,
-            plan,
-            actual,
+            value,
         }
     }
 }
