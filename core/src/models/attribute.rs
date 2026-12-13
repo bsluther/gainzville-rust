@@ -2,7 +2,7 @@
 //
 // Structure:
 // - Attribute: common fields + AttributeConfig enum for type-specific config.
-// - Value: common fields + plan/actual AttributeValues.
+// - Value: common fields + an optional AttributeValue.
 //   - AttributeValue: enum of type-specific values (*Value, eg NumericValue or SelectValue).
 //   - *Value: type-specific enum of exact or range values.
 // - Row structs (AttributeRow, ValueRow): flat DB representations using JSON-as-TEXT
@@ -125,7 +125,7 @@ impl Attribute {
     }
 
     /// Build the seed `Value` used when attaching this attribute to an entry.
-    /// Both `plan` and `actual` are set to the resolved default. Scalar types use
+    /// The value is set to the resolved default. Scalar types use
     /// `default_value`; Mass constructs a zero-magnitude `MassMeasurement` in the
     /// config's `default_unit`. The composite key is `(entry_id, self.id)`.
     pub fn seed_value(&self, entry_id: Uuid) -> Value {
@@ -149,8 +149,7 @@ impl Attribute {
             attribute_id: self.id,
             index_float: None,
             index_string: None,
-            plan: seed.clone(),
-            actual: seed,
+            value: seed,
         }
     }
 }
@@ -704,13 +703,13 @@ pub struct Value {
     pub attribute_id: Uuid,
     pub index_float: Option<f64>,
     pub index_string: Option<String>,
-    pub plan: Option<AttributeValue>,
-    pub actual: Option<AttributeValue>,
+    /// `None` means the attribute is attached to the entry but not filled in.
+    pub value: Option<AttributeValue>,
 }
 
 impl Value {
     /// Copy a template value onto a new entry, re-keying to `entry_id` and
-    /// keeping the attribute, indices, plan, and actual. Mirrors
+    /// keeping the attribute, indices, and value. Mirrors
     /// `Entry::from_template` for instantiation.
     pub fn from_template(template: &Value, entry_id: Uuid) -> Value {
         Value {

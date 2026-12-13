@@ -1,9 +1,10 @@
 use generation::{Arbitrary, SimulationContext};
+use gv_core::models::activity::Activity;
 use gv_core::models::attribute::{MassConfig, MassMeasurement, MassUnit, MassValue};
 use gv_core::models::entry::Entry;
 use gv_core::models::user::User;
 use gv_core::validation::Username;
-use gv_sql::rows::EntryRow;
+use gv_sql::rows::{ActivityRow, EntryRow};
 use hegel::extras::rand::randoms;
 use hegel::generators as gs;
 use hegel::{TestCase, extras::rand::HegelRandom};
@@ -137,4 +138,13 @@ fn entry_round_trip(tc: TestCase) {
     let got = row.to_entry().unwrap();
     tracing::info!(?entry, ?got);
     assert_eq!(entry, got);
+}
+
+#[hegel::test]
+fn round_trip_activity(tc: TestCase) {
+    let mut h = HegelHarness::new(&tc);
+    let activity: Activity = h.arbitrary();
+    let row = ActivityRow::from(activity.clone());
+    let got = Activity::from(row);
+    assert_eq!(activity, got);
 }

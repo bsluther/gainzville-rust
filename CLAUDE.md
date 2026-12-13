@@ -6,9 +6,10 @@
 |-------|------|
 | `gv-core` | Domain model, actions, mutators, queries, delta/mutation types. No `sqlx` or `uniffi` dependency. |
 | `gv-sql` | DB boundary: `*Column` leaf encoders, `*Row` table mirrors, `core ↔ Row` transforms, and the per-backend executors (`Sqlite*`/`Postgres*`) behind `sqlite`/`postgres` features. |
-| `gv-client` | SQLite app shell: connection pool, app lifecycle, subscriptions. Offline-first target. |
+| `gv-ui` | Screen-shaped, platform-independent computations over the forest (e.g. drop slots). No storage, no FFI. |
+| `gv-client` | SQLite app shell: connection pool, app lifecycle, live queries (`live`: one versioned batch per data change; `queries`: the client's query set and which backing answers each). Offline-first target. |
 | `gv-server` | Postgres HTTP server: routes, auth, request handling. HTTP API + sync target. |
-| `gv-ffi` | FFI boundary: exposes `gv-core` types to Swift via uniffi (`[uniffi::remote]` + `custom_type!`). Depends on `gv-core`/`gv-client`, not `gv-sql`. |
+| `gv-ffi` | FFI boundary: exposes `gv-core` types and the client query set to Swift via uniffi (`[uniffi::remote]` + `custom_type!`). Depends on `gv-core`/`gv-client`, not `gv-sql`. |
 | `generation` | Arbitrary data generation traits for deterministic simulation and integration tests. |
 | `ivm` | Experimental DBSP/incremental view maintenance for sync. |
 
@@ -19,6 +20,8 @@
 | [Domain model](./docs/model.md) | Understanding entities (Entry, Activity, Attribute, Value) and the ordered-forest structure |
 | [Actions and queries](./docs/actions_and_queries.md) | Write path (Action→Mutator→Mutation→DeltaExecutor) and read path (Query→QueryExecutor→DB) — the core I/O architecture |
 | [Boundary transformations](./docs/boundary-transformations.md) | How domain types cross the DB (`gv-sql`) and FFI (`gv-ffi`) boundaries; `*Column`/`*Row`, uniffi remote types, and gotchas |
+| [Dogfooding (RFD 2)](./docs/rfd/0002-dogfooding/0002-dogfooding.md) | Durability, data versioning, backups, and releases: the path to logging real data in GV |
+| [Convex evaluation](./docs/convex-evaluation.md) | Research on Convex as the backend/sync layer: approaches, server-side mutators, impact on planned features |
 | [Permissions](./docs/permissions.md) | Authorization rules and actor/user model |
 | [Sync](./docs/sync.md) | Offline-first sync design: rebasing, HLC, global sequence numbers |
 | [Features](./docs/features.md) | Product feature roadmap |
@@ -26,6 +29,7 @@
 | [Attributes/Values design](./docs/attributes-design.md) | Typed attribute system and serde gotchas (`arbitrary_precision`) |
 | [Sets design](./docs/sets-design.md) | display_as_sets: invariants, ConvertToSets/DuplicateEntry actions, temporal model, sets UI |
 | [Forest UI model](./docs/forest-ui-model.md) | How the entry forest is presented and traversed in the UI |
+| [RFDs](./docs/rfd/rfd.md) | Open design/feature questions (`docs/rfd/NNNN-*/`): the process, states, and how agents treat open vs decided RFDs |
 
 Swift app patterns, platform targets, design system, and open work: [`swift-app/SWIFT-APP.md`](./swift-app/SWIFT-APP.md). Swift/iOS architecture research and decisions live in [`docs/swift-architecture/`](./docs/swift-architecture/).
 

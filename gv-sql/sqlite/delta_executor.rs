@@ -278,14 +278,13 @@ impl DeltaExecutor<Value> for SqliteDeltaExecutor<'_> {
                 let row = crate::rows::ValueRow::from_value(&new)?;
                 sqlx::query(
                     r#"
-                    INSERT INTO attribute_values (entry_id, attribute_id, plan, actual, index_float, index_string)
-                    VALUES (?, ?, ?, ?, ?, ?)
+                    INSERT INTO attribute_values (entry_id, attribute_id, value, index_float, index_string)
+                    VALUES (?, ?, ?, ?, ?)
                     "#,
                 )
                 .bind(row.entry_id)
                 .bind(row.attribute_id)
-                .bind(row.plan)
-                .bind(row.actual)
+                .bind(row.value)
                 .bind(row.index_float)
                 .bind(row.index_string)
                 .execute(&mut *self.conn)
@@ -301,12 +300,11 @@ impl DeltaExecutor<Value> for SqliteDeltaExecutor<'_> {
                 sqlx::query(
                     r#"
                     UPDATE attribute_values
-                    SET plan = ?, actual = ?, index_float = ?, index_string = ?
+                    SET value = ?, index_float = ?, index_string = ?
                     WHERE entry_id = ? AND attribute_id = ?
                     "#,
                 )
-                .bind(row.plan)
-                .bind(row.actual)
+                .bind(row.value)
                 .bind(row.index_float)
                 .bind(row.index_string)
                 .bind(row.entry_id)

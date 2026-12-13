@@ -165,8 +165,7 @@ mod tests {
             attribute_id: attr_id,
             index_float: None,
             index_string: None,
-            plan: None,
-            actual: Some(AttributeValue::Numeric(NumericValue::Exact(v))),
+            value: Some(AttributeValue::Numeric(NumericValue::Exact(v))),
         }
     }
 

@@ -255,22 +255,15 @@ impl AttributeRow {
 pub struct ValueRow {
     pub entry_id: UuidColumn,
     pub attribute_id: UuidColumn,
-    pub plan: Option<String>,   // JSON as TEXT
-    pub actual: Option<String>, // JSON as TEXT
+    pub value: Option<String>, // JSON as TEXT
     pub index_float: Option<f64>,
     pub index_string: Option<String>,
 }
 
 impl ValueRow {
     pub fn from_value(value: &Value) -> Result<Self> {
-        let plan = value
-            .plan
-            .as_ref()
-            .map(serde_json::to_string)
-            .transpose()
-            .map_err(|e| DomainError::Database(Box::new(e)))?;
-        let actual = value
-            .actual
+        let json = value
+            .value
             .as_ref()
             .map(serde_json::to_string)
             .transpose()
@@ -278,22 +271,15 @@ impl ValueRow {
         Ok(ValueRow {
             entry_id: UuidColumn(value.entry_id),
             attribute_id: UuidColumn(value.attribute_id),
-            plan,
-            actual,
+            value: json,
             index_float: value.index_float,
             index_string: value.index_string.clone(),
         })
     }
 
     pub fn to_value(self) -> Result<Value> {
-        let plan: Option<AttributeValue> = self
-            .plan
-            .as_deref()
-            .map(serde_json::from_str)
-            .transpose()
-            .map_err(|e| DomainError::Database(Box::new(e)))?;
-        let actual: Option<AttributeValue> = self
-            .actual
+        let value: Option<AttributeValue> = self
+            .value
             .as_deref()
             .map(serde_json::from_str)
             .transpose()
@@ -303,8 +289,7 @@ impl ValueRow {
             attribute_id: self.attribute_id.0,
             index_float: self.index_float,
             index_string: self.index_string,
-            plan,
-            actual,
+            value,
         })
     }
 }
@@ -328,8 +313,7 @@ pub struct AttributePairRow {
 
     pub entry_id: UuidColumn,
     pub attribute_id: UuidColumn,
-    pub plan: Option<String>,
-    pub actual: Option<String>,
+    pub value: Option<String>,
     pub index_float: Option<f64>,
     pub index_string: Option<String>,
 }
@@ -348,8 +332,7 @@ impl AttributePairRow {
         let val = ValueRow {
             entry_id: self.entry_id,
             attribute_id: self.attribute_id,
-            plan: self.plan,
-            actual: self.actual,
+            value: self.value,
             index_float: self.index_float,
             index_string: self.index_string,
         }

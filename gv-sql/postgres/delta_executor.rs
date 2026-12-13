@@ -347,14 +347,13 @@ impl DeltaExecutor<Value> for PostgresDeltaExecutor<'_> {
                 let row = crate::rows::ValueRow::from_value(&new)?;
                 sqlx::query(
                     r#"
-                    INSERT INTO attribute_values (entry_id, attribute_id, plan, actual, index_float, index_string)
-                    VALUES ($1, $2, $3, $4, $5, $6)
+                    INSERT INTO attribute_values (entry_id, attribute_id, value, index_float, index_string)
+                    VALUES ($1, $2, $3, $4, $5)
                     "#,
                 )
                 .bind(row.entry_id)
                 .bind(row.attribute_id)
-                .bind(row.plan)
-                .bind(row.actual)
+                .bind(row.value)
                 .bind(row.index_float)
                 .bind(row.index_string)
                 .execute(&mut *self.conn)
@@ -370,12 +369,11 @@ impl DeltaExecutor<Value> for PostgresDeltaExecutor<'_> {
                 sqlx::query(
                     r#"
                     UPDATE attribute_values
-                    SET plan = $1, actual = $2, index_float = $3, index_string = $4
-                    WHERE entry_id = $5 AND attribute_id = $6
+                    SET value = $1, index_float = $2, index_string = $3
+                    WHERE entry_id = $4 AND attribute_id = $5
                     "#,
                 )
-                .bind(row.plan)
-                .bind(row.actual)
+                .bind(row.value)
                 .bind(row.index_float)
                 .bind(row.index_string)
                 .bind(row.entry_id)

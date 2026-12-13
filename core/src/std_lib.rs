@@ -78,7 +78,7 @@ const BOULDER: ActivityIds = ActivityIds::new(
     uuid!("00000000-0000-4000-8000-000000000302"),
 );
 
-const SPORT_CLIMB: ActivityIds = ActivityIds::new(
+const ROUTE_CLIMB: ActivityIds = ActivityIds::new(
     uuid!("00000000-0000-4000-8000-000000000311"),
     uuid!("00000000-0000-4000-8000-000000000312"),
 );
@@ -191,6 +191,10 @@ impl StandardLibrary {
             description: Some("Yosemite Decimal System climbing grade".to_string()),
             config: SelectConfig {
                 options: vec![
+                    "<5.5".to_string(),
+                    "5.5".to_string(),
+                    "5.6".to_string(),
+                    "5.7".to_string(),
                     "5.8".to_string(),
                     "5.9".to_string(),
                     "10-".to_string(),
@@ -333,8 +337,12 @@ impl StandardLibrary {
                     "tension board".to_string(),
                     "lead".to_string(),
                     "top-rope".to_string(),
+                    "autobelay".to_string(),
                     "trad".to_string(),
                     "crack".to_string(),
+                    "uncertain grade".to_string(),
+                    "indoor".to_string(),
+                    "outdoor".to_string(),
                 ],
                 default: None,
             }
@@ -362,9 +370,10 @@ impl StandardLibrary {
                 &[V_GRADE_ID, OUTCOME_ID, CLIMB_TAG_ID],
             ),
             scalar_activity(
-                &SPORT_CLIMB,
-                "Sport Climb",
-                "A rock or gym climb equipped with bolts, usually 30-200 feet tall.",
+                &ROUTE_CLIMB,
+                "Route Climb",
+                "A roped climb — sport, top-rope, autobelay, or lead — graded on the YDS scale. \
+                 The rope style is recorded as a Climb Tag.",
                 &[YDS_GRADE_ID, OUTCOME_ID, CLIMB_TAG_ID],
             ),
             scalar_activity(
@@ -422,9 +431,9 @@ impl StandardLibrary {
     }
 
     /// A full-body session: a sequence of exercises, each a `display_as_sets`
-    /// sequence of 5 sets. Set values are prescriptions, so they go on `actual`
-    /// (the Swift app currently reads `actual`, not `plan`). The "sets 1-2 then
-    /// sets 3-5" shape recurs, so each exercise is built from two set profiles.
+    /// sequence of 5 sets, each carrying its prescribed values. The "sets 1-2
+    /// then sets 3-5" shape recurs, so each exercise is built from two set
+    /// profiles.
     fn strength_workout() -> StdLibActivity {
         let activity = Activity {
             id: STRENGTH_WORKOUT.id,
@@ -489,7 +498,7 @@ impl StandardLibrary {
                     false,
                 ));
                 for (attribute_id, value) in set_values {
-                    template_values.push(actual_value(set_id, attribute_id, value));
+                    template_values.push(filled_value(set_id, attribute_id, value));
                 }
             }
         }
@@ -502,7 +511,7 @@ impl StandardLibrary {
     }
 }
 
-// A single set's prescribed values: (attribute id, value to store on `actual`).
+// A single set's prescribed values: (attribute id, value).
 type SetValues = Vec<(Uuid, AttributeValue)>;
 
 /// Two sets of profile `a` (sets 1-2) then three of profile `b` (sets 3-5) —
@@ -616,20 +625,19 @@ fn sets_sequence_entry(id: Uuid, name: String, position: Position) -> Entry {
     }
 }
 
-/// A value carrying only an `actual` (no plan), for one attribute on one entry.
-fn actual_value(entry_id: Uuid, attribute_id: Uuid, actual: AttributeValue) -> Value {
+/// An attribute attached to an entry with a value filled in.
+fn filled_value(entry_id: Uuid, attribute_id: Uuid, value: AttributeValue) -> Value {
     Value {
         entry_id,
         attribute_id,
         index_float: None,
         index_string: None,
-        plan: None,
-        actual: Some(actual),
+        value: Some(value),
     }
 }
 
 /// Build a scalar (non-sequence) std-lib activity: a single template root with
-/// each listed attribute attached as an empty value (no plan, no actual).
+/// each listed attribute attached as an empty value.
 fn scalar_activity(
     ids: &ActivityIds,
     name: &str,
@@ -655,15 +663,14 @@ fn scalar_activity(
     }
 }
 
-/// An attribute attached to an entry with neither a plan nor an actual value.
+/// An attribute attached to an entry with no value filled in.
 fn empty_value(entry_id: Uuid, attribute_id: Uuid) -> Value {
     Value {
         entry_id,
         attribute_id,
         index_float: None,
         index_string: None,
-        plan: None,
-        actual: None,
+        value: None,
     }
 }
 

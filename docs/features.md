@@ -73,12 +73,7 @@ That way you can actually read the data
             "activity_id": "bsluther/pull-ups",
             "attributes": {
                 "bsluther/yds-grade": {
-                    "plan": {
-                        // ...
-                    },
-                    "actual": {
-                        // ...
-                    }
+                    // the value
                 }
             }
             // ...

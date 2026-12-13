@@ -2,7 +2,7 @@ import SwiftUI
 
 struct AttributesListView: View {
     let attributes: [Attribute]
-    @EnvironmentObject var attributesVM: AttributesViewModel
+    @Environment(\.gvClient) private var gv
     @State private var showingCreate = false
 
     var body: some View {
@@ -48,7 +48,7 @@ struct AttributesListView: View {
         }
         .sheet(isPresented: $showingCreate) {
             CreateAttributeView { name, description, config in
-                attributesVM.createAttribute(name: name, description: description, config: config)
+                gv?.createAttribute(name: name, description: description, config: config)
             }
         }
     }

@@ -263,9 +263,7 @@ fn value_round_trips_multiselect() {
         attribute_id: Uuid::new_v4(),
         index_float: None,
         index_string: None,
-        // An empty set is distinct from no value (None).
-        plan: Some(AttributeValue::Multiselect(vec![])),
-        actual: Some(AttributeValue::Multiselect(vec![
+        value: Some(AttributeValue::Multiselect(vec![
             "trad".to_string(),
             "crack".to_string(),
         ])),
@@ -276,14 +274,28 @@ fn value_round_trips_multiselect() {
 }
 
 #[test]
-fn value_round_trips_with_plan_and_actual() {
+fn value_round_trips_empty_multiselect() {
+    let value = Value {
+        entry_id: Uuid::new_v4(),
+        attribute_id: Uuid::new_v4(),
+        index_float: None,
+        index_string: None,
+        // An empty set is distinct from no value (None).
+        value: Some(AttributeValue::Multiselect(vec![])),
+    };
+    let row = ValueRow::from_value(&value).unwrap();
+    let got = row.to_value().unwrap();
+    assert_eq!(got, value);
+}
+
+#[test]
+fn value_round_trips_numeric() {
     let value = Value {
         entry_id: Uuid::new_v4(),
         attribute_id: Uuid::new_v4(),
         index_float: Some(10.5),
         index_string: None,
-        plan: Some(AttributeValue::Numeric(NumericValue::Exact(10.0))),
-        actual: Some(AttributeValue::Numeric(NumericValue::Exact(12.0))),
+        value: Some(AttributeValue::Numeric(NumericValue::Exact(12.0))),
     };
     let row = ValueRow::from_value(&value).unwrap();
     let got = row.to_value().unwrap();
@@ -297,8 +309,7 @@ fn value_round_trips_mass() {
         attribute_id: Uuid::new_v4(),
         index_float: Some(50.0),
         index_string: None,
-        plan: None,
-        actual: Some(AttributeValue::Mass(MassValue::Exact(MassMeasurement {
+        value: Some(AttributeValue::Mass(MassValue::Exact(MassMeasurement {
             unit: MassUnit::Kilogram,
             value: 50.0,
         }))),
@@ -310,26 +321,27 @@ fn value_round_trips_mass() {
 
 #[test]
 fn value_round_trips_length() {
-    let value = Value {
-        entry_id: Uuid::new_v4(),
-        attribute_id: Uuid::new_v4(),
-        index_float: None,
-        index_string: None,
-        plan: Some(AttributeValue::Length(LengthValue::Exact(
-            LengthMeasurement {
-                unit: LengthUnit::Mile,
-                value: 3.1,
-            },
-        ))),
-        actual: Some(AttributeValue::Length(LengthValue::Range {
-            unit: LengthUnit::Meter,
-            min: 100.0,
-            max: 200.0,
-        })),
-    };
-    let row = ValueRow::from_value(&value).unwrap();
-    let got = row.to_value().unwrap();
-    assert_eq!(got, value);
+    let exact = AttributeValue::Length(LengthValue::Exact(LengthMeasurement {
+        unit: LengthUnit::Mile,
+        value: 3.1,
+    }));
+    let range = AttributeValue::Length(LengthValue::Range {
+        unit: LengthUnit::Meter,
+        min: 100.0,
+        max: 200.0,
+    });
+    for length in [exact, range] {
+        let value = Value {
+            entry_id: Uuid::new_v4(),
+            attribute_id: Uuid::new_v4(),
+            index_float: None,
+            index_string: None,
+            value: Some(length),
+        };
+        let row = ValueRow::from_value(&value).unwrap();
+        let got = row.to_value().unwrap();
+        assert_eq!(got, value);
+    }
 }
 
 #[test]
@@ -339,8 +351,7 @@ fn value_round_trips_text() {
         attribute_id: Uuid::new_v4(),
         index_float: None,
         index_string: None,
-        plan: None,
-        actual: Some(AttributeValue::Text("Felt strong today".to_string())),
+        value: Some(AttributeValue::Text("Felt strong today".to_string())),
     };
     let row = ValueRow::from_value(&value).unwrap();
     let got = row.to_value().unwrap();
@@ -354,8 +365,7 @@ fn value_round_trips_empty() {
         attribute_id: Uuid::new_v4(),
         index_float: None,
         index_string: None,
-        plan: None,
-        actual: None,
+        value: None,
     };
     let row = ValueRow::from_value(&value).unwrap();
     let got = row.to_value().unwrap();

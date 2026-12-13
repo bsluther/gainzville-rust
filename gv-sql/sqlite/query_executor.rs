@@ -134,7 +134,7 @@ impl QueryExecutor<EntriesRootedInTimeInterval> for SqliteQueryExecutor<'_> {
                 WHERE e.start_time BETWEEN ? AND ?
                     AND e.parent_id IS NULL
                 UNION ALL
-                SELECT * FROM entries c
+                SELECT c.* FROM entries c
                     INNER JOIN forest ON c.parent_id = forest.id
             )
             SELECT * FROM forest
@@ -148,6 +148,42 @@ impl QueryExecutor<EntriesRootedInTimeInterval> for SqliteQueryExecutor<'_> {
         .into_iter()
         .map(|r| r.to_entry())
         .collect()
+    }
+}
+
+impl QueryExecutor<RootEntriesInInterval> for SqliteQueryExecutor<'_> {
+    async fn execute(
+        &mut self,
+        query: RootEntriesInInterval,
+    ) -> Result<<RootEntriesInInterval as Query>::Response> {
+        // Client-only (in `ClientQuery`, not the domain set), so there is no Postgres impl.
+        // SQL narrows to candidate log roots; `log_roots_in_interval` applies the exact
+        // canonical-instant predicate and order (end-anchored rows need `end - duration`).
+        let end_anchor_to =
+            query.to + chrono::Duration::milliseconds(ROOT_INTERVAL_END_ANCHOR_SLACK_MS);
+        let rows = sqlx::query_as::<sqlx::Sqlite, crate::rows::EntryRow>(
+            r#"
+            SELECT * FROM entries
+            WHERE parent_id IS NULL
+              AND is_template = 0
+              AND (
+                (start_time IS NOT NULL AND start_time >= ? AND start_time < ?)
+                OR (start_time IS NULL AND end_time >= ? AND end_time < ?)
+              )
+            "#,
+        )
+        .bind(crate::columns::DateTimeColumn(query.from))
+        .bind(crate::columns::DateTimeColumn(query.to))
+        .bind(crate::columns::DateTimeColumn(query.from))
+        .bind(crate::columns::DateTimeColumn(end_anchor_to))
+        .fetch_all(&mut *self.conn)
+        .await
+        .db_err()?;
+        let entries = rows
+            .into_iter()
+            .map(|r| r.to_entry())
+            .collect::<Result<Vec<_>>>()?;
+        Ok(log_roots_in_interval(entries, query.from, query.to))
     }
 }
 
@@ -221,6 +257,23 @@ impl QueryExecutor<FindActivityTemplateRoot> for SqliteQueryExecutor<'_> {
         .await.db_err()?
         .map(|e| e.to_entry())
         .transpose()
+    }
+}
+
+impl QueryExecutor<ActivityTemplateJoin> for SqliteQueryExecutor<'_> {
+    async fn execute(
+        &mut self,
+        query: ActivityTemplateJoin,
+    ) -> Result<<ActivityTemplateJoin as Query>::Response> {
+        let root = self
+            .execute(FindActivityTemplateRoot {
+                activity_id: query.activity_id,
+            })
+            .await?;
+        match root {
+            Some(root) => self.execute(FindEntryJoinById { entry_id: root.id }).await,
+            None => Ok(None),
+        }
     }
 }
 
@@ -369,7 +422,7 @@ impl QueryExecutor<FindValueByKey> for SqliteQueryExecutor<'_> {
         query: FindValueByKey,
     ) -> Result<<FindValueByKey as Query>::Response> {
         sqlx::query_as::<_, crate::rows::ValueRow>(
-            "SELECT entry_id, attribute_id, plan, actual, index_float, index_string FROM attribute_values WHERE entry_id = ? AND attribute_id = ?",
+            "SELECT entry_id, attribute_id, value, index_float, index_string FROM attribute_values WHERE entry_id = ? AND attribute_id = ?",
         )
         .bind(crate::columns::UuidColumn(query.entry_id))
         .bind(crate::columns::UuidColumn(query.attribute_id))
@@ -386,7 +439,7 @@ impl QueryExecutor<FindValuesForEntry> for SqliteQueryExecutor<'_> {
         query: FindValuesForEntry,
     ) -> Result<<FindValuesForEntry as Query>::Response> {
         sqlx::query_as::<_, crate::rows::ValueRow>(
-            "SELECT entry_id, attribute_id, plan, actual, index_float, index_string FROM attribute_values WHERE entry_id = ?",
+            "SELECT entry_id, attribute_id, value, index_float, index_string FROM attribute_values WHERE entry_id = ?",
         )
         .bind(crate::columns::UuidColumn(query.entry_id))
         .fetch_all(&mut *self.conn)
@@ -406,7 +459,7 @@ impl QueryExecutor<FindValuesForEntries> for SqliteQueryExecutor<'_> {
             return Ok(vec![]);
         }
         let mut builder = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
-            "SELECT entry_id, attribute_id, plan, actual, index_float, index_string FROM attribute_values WHERE entry_id IN (",
+            "SELECT entry_id, attribute_id, value, index_float, index_string FROM attribute_values WHERE entry_id IN (",
         );
         let mut separated = builder.separated(", ");
         for id in &query.entry_ids {
@@ -436,7 +489,7 @@ impl QueryExecutor<FindAttributePairsForEntry> for SqliteQueryExecutor<'_> {
                 a.name as attr_name, a.description as attr_description,
                 a.data_type as attr_data_type,
                 a.config as attr_config,
-                v.entry_id, v.attribute_id, v.plan, v.actual,
+                v.entry_id, v.attribute_id, v.value,
                 v.index_float, v.index_string
             FROM attribute_values v
             INNER JOIN attributes a ON v.attribute_id = a.id
@@ -459,7 +512,7 @@ impl QueryExecutor<DistinctTextValuesForAttribute> for SqliteQueryExecutor<'_> {
         query: DistinctTextValuesForAttribute,
     ) -> Result<<DistinctTextValuesForAttribute as Query>::Response> {
         let values = sqlx::query_as::<_, crate::rows::ValueRow>(
-            "SELECT entry_id, attribute_id, plan, actual, index_float, index_string FROM attribute_values WHERE attribute_id = ?",
+            "SELECT entry_id, attribute_id, value, index_float, index_string FROM attribute_values WHERE attribute_id = ?",
         )
         .bind(crate::columns::UuidColumn(query.attribute_id))
         .fetch_all(&mut *self.conn)
@@ -533,7 +586,7 @@ impl QueryExecutor<SnapshotAll> for SqliteQueryExecutor<'_> {
             .collect::<Result<Vec<_>>>()?;
 
         let values = sqlx::query_as::<_, crate::rows::ValueRow>(
-            "SELECT entry_id, attribute_id, plan, actual, index_float, index_string FROM attribute_values",
+            "SELECT entry_id, attribute_id, value, index_float, index_string FROM attribute_values",
         )
         .fetch_all(&mut *tx)
         .await
