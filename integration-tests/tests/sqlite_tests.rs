@@ -11,8 +11,8 @@ use gv_core::{
     models::{
         activity::{Activity, ActivityName},
         attribute::{
-            Attribute, AttributeConfig, AttributeValue, MassConfig, MassMeasurement, MassUnit,
-            MassValue, NumericConfig, NumericValue, SelectConfig, SelectValue, Value,
+            Attribute, AttributeConfig, AttributeValue, MassConfig, MassUnit, NumericConfig,
+            NumericValue, SelectConfig, SelectValue, Value,
         },
         entry::{Entry, Position, Temporal},
         user::User,
@@ -349,7 +349,7 @@ async fn seed_entry(client: &SqliteClient) -> (User, Entry) {
 }
 
 #[sqlx::test(migrations = "../gv-sql/sqlite/migrations")]
-async fn test_attach_mass_seeds_default_unit(pool: SqlitePool) {
+async fn test_attach_mass_seeds_empty_value(pool: SqlitePool) {
     let sqlite_client =
         SqliteClient::from_pool(pool, std::sync::Arc::new(gv_core::io::SystemIo::default()));
 
@@ -394,15 +394,9 @@ async fn test_attach_mass_seeds_default_unit(pool: SqlitePool) {
             .expect("value should exist after attach")
     };
 
-    // The value seeds a zero-magnitude measurement in the default unit.
-    let expected = MassMeasurement {
-        unit: MassUnit::Kilogram,
-        value: 0.0,
-    };
-    match value.value.expect("seeded mass present") {
-        AttributeValue::Mass(MassValue::Exact(m)) => assert_eq!(m, expected),
-        other => panic!("expected Mass Exact in the default unit, got {:?}", other),
-    }
+    // Mass has no config default, so the value is attached empty: an
+    // untouched measure must not read as a real zero.
+    assert_eq!(value.value, None);
 }
 
 #[sqlx::test(migrations = "../gv-sql/sqlite/migrations")]

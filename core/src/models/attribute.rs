@@ -79,9 +79,9 @@ impl Attribute {
 
     /// The config default mapped to an `AttributeValue`, if this type has one.
     /// Numeric, Select, Text, and Multiselect carry a default; Mass and Length
-    /// have only `default_unit` and return `None` here (use `seed_value` to
-    /// build a measurement seed from the unit). An empty multiselect default is
-    /// treated as no default — multiselect never seeds a present-but-empty set.
+    /// have only `default_unit` and return `None` here. An empty multiselect
+    /// default is treated as no default — multiselect never seeds a
+    /// present-but-empty set.
     pub fn default_value(&self) -> Option<AttributeValue> {
         match &self.config {
             AttributeConfig::Numeric(c) => c
@@ -124,26 +124,13 @@ impl Attribute {
         }
     }
 
-    /// Build the seed `Value` used when attaching this attribute to an entry.
-    /// The value is set to the resolved default. Scalar types use
-    /// `default_value`; Mass constructs a zero-magnitude `MassMeasurement` in the
-    /// config's `default_unit`. The composite key is `(entry_id, self.id)`.
+    /// Build the seed `Value` used when attaching this attribute to an entry:
+    /// the config default, or empty when the type has none. Mass and Length
+    /// seed empty (their `default_unit` is for presenting an empty value), so
+    /// an attached-but-untouched measure never reads as a real zero. The
+    /// composite key is `(entry_id, self.id)`.
     pub fn seed_value(&self, entry_id: Uuid) -> Value {
-        let seed = match &self.config {
-            AttributeConfig::Mass(c) => {
-                Some(AttributeValue::Mass(MassValue::Exact(MassMeasurement {
-                    unit: c.default_unit.clone(),
-                    value: 0.0,
-                })))
-            }
-            AttributeConfig::Length(c) => Some(AttributeValue::Length(LengthValue::Exact(
-                LengthMeasurement {
-                    unit: c.default_unit.clone(),
-                    value: 0.0,
-                },
-            ))),
-            _ => self.default_value(),
-        };
+        let seed = self.default_value();
         Value {
             entry_id,
             attribute_id: self.id,

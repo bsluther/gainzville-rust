@@ -58,7 +58,7 @@ Not implemented yet: nothing derives the index columns today (accepted debt, see
 
 ### Single Measurement per Mass Value
 
-**Decision**: A mass value is one measurement in one unit — `MassValue::Exact(MassMeasurement)` / `Range { unit, min, max }` (both range endpoints share the unit, so min ≤ max is validated without conversion). `MassConfig` carries a single required `default_unit`, used for the attach-time seed and for presenting an empty value. Planned measures (distance) should copy this shape.
+**Decision**: A mass value is one measurement in one unit — `MassValue::Exact(MassMeasurement)` / `Range { unit, min, max }` (both range endpoints share the unit, so min ≤ max is validated without conversion). `MassConfig` carries a single required `default_unit`, used for presenting an empty value (attaching seeds an empty value, never a zero measurement). Planned measures (distance) should copy this shape.
 
 **History**: Mass values were originally `Vec<MassMeasurement>` with aggregate semantics — each element an independent fact summing to the whole (`[220 lb, 100 kg]` = 440 lb), motivated by not reformatting mixed-unit user input. A survey of training-log use cases found no case where that's the natural shape; every mixed-unit scenario falls into one of three buckets, each better served another way:
 - *Entry-time arithmetic* (mixed kg/lb plate loading, ruck pack sums) — the tracked quantity is the single total (which `index_float` already assumes), and a flat list doesn't capture the loadout faithfully anyway (no plate counts or per-side structure). A plate-math input helper is the right future tool.
