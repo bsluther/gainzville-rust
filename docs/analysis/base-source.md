@@ -34,9 +34,12 @@ Baked into the BaseSource (repeating them per query would be noise; changing the
 design change, not a query option):
 
 - **owner-scoped** — like every query in the system;
-- **`is_template = false`** — template entries never appear in analysis;
-- **`is_complete = true`** — planned-vs-actual analysis arrives later via the value-level
-  **aspect** selector (plan/actual), not by flipping this default.
+- **`is_template = false`** — template entries never appear in analysis.
+
+*Update 2026-12-13:* completion is no longer a source default. The value-level plan/actual
+split it relied on was removed (RFD 1, 2026-12-11), leaving `Entry.is_complete` as the only
+planning signal, so `is_complete` is an ordinary built-in field (§3) that a query filters
+on like any other.
 
 Activity scoping is deliberately *not* a source parameter — it changes neither grain nor
 vocabulary; "climbing only" is a filter.
@@ -48,6 +51,7 @@ vocabulary; "climbing only" is a filter.
 | `instant` | temporal | **only via truncation** (raw-timestamp grouping is useless at entry grain) | — (context column for extremes) | truncate: day / week / month / year; tz + week start captured in the spec | Total: the entry's own temporal, else derived from the nearest ancestor (sequences carry time downward) — so every entry lands in a time bucket. Exact derivation is **Q1**. |
 | `duration` | quantitative (duration) | later, via bin | sum / avg / min / max | bin/band later | Absent duration ⇒ excluded from duration metrics. Own-vs-subtree semantics is **Q2**. |
 | `activity` | nominal | identity | — | — | Domain = catalog activities, both provenances. Domain display order is **Q3**. |
+| `is_complete` | boolean | identity | — | — | Planned vs. done. The only planning signal since the value-level split was removed (RFD 1); was a source default until 2026-12-13. |
 | `session` *(gated)* | nominal key | identity | — | — | Nearest-ancestor-matching-predicate. Gated on pinning what a session is (structural sequence vs windowed); both reduce to "assign each entry a session key." |
 
 Built-in metric: **`count`** — the one field-less metric ("number of entries"; reps are an
@@ -64,14 +68,15 @@ authored — the "system is the modeler" move.
 ## 4. Attribute-derived fields
 
 Each catalog attribute yields **exactly one field**, named by the attribute, typed by its
-kind. Every read of a value-derived field resolves in two stages before any use:
+kind. Every read of a value-derived field resolves one selector before any use:
 
-1. **aspect** — Actual (default) | Plan;
-2. **range fold** — Mean (default) | Min | Max (Omit variant is **Q6**) — collapses a
-   Range value to a scalar. The within-value counterpart of a metric's across-rows
-   aggregation: same names, two levels.
+- **range fold** — Mean (default) | Min | Max (Omit variant is **Q6**) — collapses a
+  Range value to a scalar. The within-value counterpart of a metric's across-rows
+  aggregation: same names, two levels.
 
-Both are per-use selectors on the field reference, surfaced only in advanced UI.
+It's a per-use selector on the field reference, surfaced only in advanced UI. (An
+**aspect** selector, Actual | Plan, came first until 2026-12-13; the value-level plan/actual
+split it chose between was removed, see RFD 1.)
 
 | Attribute kind | Field type | Dimension role | Metric aggregations | Notes |
 |---|---|---|---|---|

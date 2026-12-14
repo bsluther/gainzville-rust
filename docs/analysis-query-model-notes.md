@@ -130,7 +130,7 @@
   second consumer (e.g. a computed boolean) ever appears.
 - **Operand shapes** — think "how many sides read the row":
   - **reference op literal** (one row-reading side) — the norm (`activity in {…}`, `weight >= 100`).
-  - **reference op reference** (two sides) — real and legitimate (`actual > planned`), but **deferred**;
+  - **reference op reference** (two sides) — real and legitimate (`actual > planned`; with no value-level plan since 2026-12-11, an example now is `reps > target_reps`), but **deferred**;
     the generalization is additive (RHS widens from a literal to a comparable). Not clearly in the
     feature bar.
   - **literal op literal** (zero sides) — degenerate (constant across rows); never represent it.

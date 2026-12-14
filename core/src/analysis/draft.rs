@@ -96,13 +96,14 @@ struct PipelineSpec {
     segments: Vec<Segment>,
 }
 
-// Right now there's one base source: all the user's completed, non-template entries.
+// Right now there's one base source: all the user's non-template entries.
 // This could extend to defining other sources via pipelines for composition.
 enum BaseSource {
-    Entries(EntriesSource), // owner-scoped, !is_template, is_complete
+    Entries(EntriesSource), // owner-scoped, !is_template
 }
 
-/// The cannonical base source: all of a user's completed, non-template entries.
+/// The cannonical base source: all of a user's non-template entries. Completion is not a
+/// source default; it's the IsComplete accessor, filtered like any other.
 struct EntriesSource {
     slot_id: SlotId,
 }
@@ -220,15 +221,10 @@ enum EntryAccessor {
     Activity,
     Attribute {
         attr_id: Uuid,
-        aspect: Option<Aspect>,
         range_fold: Option<RangeFold>,
     },
 }
 
-enum Aspect {
-    Plan,
-    Actual,
-}
 enum RangeFold {
     Min,
     Max,

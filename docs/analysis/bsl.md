@@ -3,10 +3,9 @@
 General: Boolean, Int, Float, Text
 GV: Activity, Attribute
 - Activity exposes `Activity.name`, later categories functions (`Activity.ancestors`).
-- Attributes are plan/actual and can be range values, so we need to project/fold down.
+- Attributes can be range values, so we need to project/fold down.
     - Can choose `RangeFold` once at the `View` level (or not at all and we just default to `Average`)
     or override per attribute (deferred).
-    - Default all attribute values to `actual` and expose a `Attribute.plan` to get at the plan value.
 - Attributes have type-specific behavior like ordering, members, domain, etc.
 
 ### BaseSource

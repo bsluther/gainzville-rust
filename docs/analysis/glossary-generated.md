@@ -18,7 +18,8 @@ The single root every analysis query starts from; there is exactly one. Two face
 the schema/instance duality: the schema face is the **Catalog** (which fields exist —
 needs no rows); the instance face is entry-grain rows produced from the user's data at
 execution time. Scoping defaults are baked in, not parameters: owner-scoped, excludes
-templates, completed entries only. See [base-source.md](./base-source.md).
+templates. (Completed-only was a default until 2026-12-13; completion is now an ordinary
+field.) See [base-source.md](./base-source.md).
 
 ##### EntryForest
 

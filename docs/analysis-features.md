@@ -91,8 +91,9 @@ support. It does not commit to how anything is implemented.
 Domain realities these features share:
 - Calendar groupings (per day / week / month) depend on the user's **timezone** and a chosen
   **week start**.
-- Analysis is over **actual** logged values by default; **planned** values support goals,
-  forecasting, and "missed planned" comparisons.
+- Planning is entry-level: `Entry.is_complete` separates planned from done. Values carry no
+  plan/actual split since 2026-12-11 (RFD 1), so goals, forecasting, and "missed planned"
+  comparisons wait on how richer planning is modeled.
 - Some attributes (numeric, mass/length, ordered selects) can hold a **range** rather than a single
   value, so analyses over them need a defined way to reduce a range to one value.
 - Most groupings are over a single value per entry, but **categorization is multi-valued** (an
