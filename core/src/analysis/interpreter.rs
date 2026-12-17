@@ -47,29 +47,29 @@ impl Cell {
     }
 }
 
-// TODO: consider renaming. I keep getting confused about which (Env and Ctx) is which.
 /// The set of cells contained in slots for a given row.
-// Looks like this needs to be Option<Cell>?
+// Eventually this will want to hold Option<Cell>, when slots could be empty (eg due to aggregation
+// like averaging over no values).
 type Env = HashMap<SlotId, Cell>;
 /// Backing values for a pipeline.
-struct Ctx {
+struct Dataset {
     forest: Forest,
 }
-impl Ctx {
+impl Dataset {
     fn entry(&self, id: Uuid) -> Option<&Entry> {
         self.forest.entry(id)
     }
 }
 
 #[allow(unused)]
-fn eval_expr(expr: &Expr, env: &Env, ctx: &Ctx) -> EvalResult<Option<Cell>> {
+fn eval_expr(expr: &Expr, env: &Env, dataset: &Dataset) -> EvalResult<Option<Cell>> {
     match expr {
         Expr::Literal(lit) => match lit {
             LiteralExpr::Activity(id) => Ok(Some(Cell::Activity(*id))),
         },
         Expr::Binary(bin) => {
-            let lhs = eval_expr(&bin.lhs, env, ctx)?;
-            let rhs = eval_expr(&bin.rhs, env, ctx)?;
+            let lhs = eval_expr(&bin.lhs, env, dataset)?;
+            let rhs = eval_expr(&bin.rhs, env, dataset)?;
             eval_binary(bin.op, lhs, rhs)
         }
         Expr::SlotRef(id) => {
@@ -82,7 +82,7 @@ fn eval_expr(expr: &Expr, env: &Env, ctx: &Ctx) -> EvalResult<Option<Cell>> {
                 .ok_or(EvalError::UnknownSlot { slot_id: *id })
         }
         Expr::EntryAccessor(EntryAccessorExpr { accessor, operand }) => {
-            let Some(operand) = eval_expr(operand, env, ctx)? else {
+            let Some(operand) = eval_expr(operand, env, dataset)? else {
                 // Operating over a row where the operand is absent - that's valid. Consider the
                 // query:
                 //   instant(nearest_ancestor_where(entry, activity == ClimbingSession))
@@ -90,7 +90,7 @@ fn eval_expr(expr: &Expr, env: &Env, ctx: &Ctx) -> EvalResult<Option<Cell>> {
                 // isn't an error, it just means that row doesn't match.
                 return Ok(None);
             };
-            eval_entry_accessor(*accessor, operand, ctx)
+            eval_entry_accessor(*accessor, operand, dataset)
         }
     }
 }
@@ -128,7 +128,7 @@ fn eval_eq(lhs: Cell, rhs: Cell) -> EvalResult<Cell> {
 fn eval_entry_accessor(
     accessor: EntryAccessor,
     operand: Cell,
-    ctx: &Ctx,
+    dataset: &Dataset,
 ) -> EvalResult<Option<Cell>> {
     let Cell::Entry(entry_id) = operand else {
         return Err(EvalError::TypeMismatch {
@@ -136,7 +136,7 @@ fn eval_entry_accessor(
             found: operand.kind(),
         });
     };
-    let Some(entry) = ctx.entry(entry_id) else {
+    let Some(entry) = dataset.entry(entry_id) else {
         return Err(EvalError::UnknownEntry { entry_id });
     };
     match accessor {
@@ -156,7 +156,7 @@ mod tests {
                 LiteralExpr, SlotId,
             },
             interpreter::{
-                Cell, Ctx, Env,
+                Cell, Dataset, Env,
                 EvalError::{self},
                 eval_expr,
             },
@@ -173,14 +173,14 @@ mod tests {
         HashMap::new()
     }
 
-    fn empty_ctx() -> Ctx {
-        Ctx {
+    fn empty_dataset() -> Dataset {
+        Dataset {
             forest: Forest::from(Vec::new()),
         }
     }
 
-    fn ctx_from(entries: Vec<Entry>) -> Ctx {
-        Ctx {
+    fn dataset_from(entries: Vec<Entry>) -> Dataset {
+        Dataset {
             forest: Forest::from(entries),
         }
     }
@@ -211,19 +211,19 @@ mod tests {
     #[test]
     fn eval_activity_literal_equality() {
         let env = new_env();
-        let ctx = empty_ctx();
+        let dataset = empty_dataset();
         let act1 = Uuid::new_v4();
         let act2 = Uuid::new_v4();
 
         let expr_true = eq(activity(act1), activity(act1));
         assert_eq!(
-            eval_expr(&expr_true, &env, &ctx).unwrap(),
+            eval_expr(&expr_true, &env, &dataset).unwrap(),
             Some(Cell::Boolean(true))
         );
 
         let expr_false = eq(activity(act1), activity(act2));
         assert_eq!(
-            eval_expr(&expr_false, &env, &ctx).unwrap(),
+            eval_expr(&expr_false, &env, &dataset).unwrap(),
             Some(Cell::Boolean(false))
         );
     }
@@ -231,13 +231,13 @@ mod tests {
     #[test]
     fn eval_invalid_operands() {
         let env = new_env();
-        let ctx = empty_ctx();
+        let dataset = empty_dataset();
         let act = Uuid::new_v4();
         let expr_true = eq(activity(act), activity(act));
         let expr_invalid = eq(expr_true, activity(Uuid::new_v4()));
 
         assert_matches!(
-            eval_expr(&expr_invalid, &env, &ctx),
+            eval_expr(&expr_invalid, &env, &dataset),
             Err(EvalError::InvalidBinaryOperands {
                 op: BinaryOp::Eq,
                 lhs: TyKind::Boolean,
@@ -249,7 +249,7 @@ mod tests {
     #[test]
     fn eval_slot_ref() {
         let mut env = new_env();
-        let ctx = empty_ctx();
+        let dataset = empty_dataset();
         let act_slot = SlotId(Uuid::new_v4());
         let act_id = Uuid::new_v4();
         env.insert(act_slot, Cell::Activity(act_id));
@@ -258,17 +258,17 @@ mod tests {
         let expr_unknown_slot = Expr::SlotRef(SlotId(unknown_slot));
 
         assert_eq!(
-            eval_expr(&slot_ref(act_slot), &env, &ctx).unwrap(),
+            eval_expr(&slot_ref(act_slot), &env, &dataset).unwrap(),
             Some(Cell::Activity(act_id)),
             "slot should contain expected activity ID"
         );
         assert_eq!(
-            eval_expr(&expr_act_eq, &env, &ctx).unwrap(),
+            eval_expr(&expr_act_eq, &env, &dataset).unwrap(),
             Some(Cell::Boolean(true)),
             "slot(act_id) == literal(act_id) should evaluate to true"
         );
         assert_matches!(
-            eval_expr(&expr_unknown_slot, &env, &ctx),
+            eval_expr(&expr_unknown_slot, &env, &dataset),
             Err(EvalError::UnknownSlot { .. }),
             "reference to an unregistered slot should be an error"
         )
@@ -277,33 +277,33 @@ mod tests {
     #[test]
     fn eval_activity_accessor_equals_literal() {
         let mut env = new_env();
-        let mut ctx = empty_ctx();
+        let mut dataset = empty_dataset();
         let act_id = Uuid::new_v4();
         let entry = fixtures::entry(Some(act_id));
         let entry_slot_id = SlotId(Uuid::new_v4());
 
         let expr = eq(activity(act_id), access_activity(slot_ref(entry_slot_id)));
 
-        // 1. Slot is not registered and entry is not in context.
+        // 1. Slot is not registered and entry is not in the dataset.
         assert_eq!(
-            eval_expr(&expr, &env, &ctx).unwrap_err(),
+            eval_expr(&expr, &env, &dataset).unwrap_err(),
             EvalError::UnknownSlot {
                 slot_id: entry_slot_id
             }
         );
 
-        // 2. Slot is registered but entry is not in context.
+        // 2. Slot is registered but entry is not in the dataset.
         env.insert(entry_slot_id, Cell::Entry(entry.id));
         assert_eq!(
-            eval_expr(&expr, &env, &ctx).unwrap_err(),
+            eval_expr(&expr, &env, &dataset).unwrap_err(),
             EvalError::UnknownEntry { entry_id: entry.id }
         );
 
-        // 3. Slot is registered and entry is in context
+        // 3. Slot is registered and entry is in the dataset
         //  => entry.activity == activity evaluates to true.
-        ctx = ctx_from(vec![entry]);
+        dataset = dataset_from(vec![entry]);
         assert_eq!(
-            eval_expr(&expr, &env, &ctx).unwrap(),
+            eval_expr(&expr, &env, &dataset).unwrap(),
             Some(Cell::Boolean(true))
         );
     }
@@ -312,11 +312,11 @@ mod tests {
     fn eval_accessor_type_mismatch() {
         // Accessor applied to an expression that doesn't evaluate to an Entry.
         let env = new_env();
-        let ctx_empty = empty_ctx();
+        let dataset_empty = empty_dataset();
 
         let access_non_entry = access_activity(activity(Uuid::new_v4()));
         assert_matches!(
-            eval_expr(&access_non_entry, &env, &ctx_empty),
+            eval_expr(&access_non_entry, &env, &dataset_empty),
             Err(EvalError::TypeMismatch {
                 expected: TyKind::Entry,
                 found: TyKind::Activity
@@ -331,8 +331,8 @@ mod tests {
         let slot_id = SlotId(Uuid::new_v4());
         let entry = fixtures::entry(None);
         let env = Env::from([(slot_id, Cell::Entry(entry.id))]);
-        let ctx = ctx_from(vec![entry]);
+        let dataset = dataset_from(vec![entry]);
         let expr = eq(access_activity(slot_ref(slot_id)), activity(Uuid::new_v4()));
-        assert_eq!(eval_expr(&expr, &env, &ctx).unwrap(), None);
+        assert_eq!(eval_expr(&expr, &env, &dataset).unwrap(), None);
     }
 }
