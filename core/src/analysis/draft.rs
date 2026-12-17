@@ -148,8 +148,12 @@ enum BinaryOp {
     Lt,
     And,
     In, // activity IN [PushUp, BenchPress, OverheadPress]
-        // When categories land:
-        // IsSubcategoryOf
+    // When categories land:
+    // IsSubcategoryOf
+    Add,
+    Sub,
+    Mult,
+    Div,
 }
 
 //============== Transform =============//

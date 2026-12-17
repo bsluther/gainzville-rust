@@ -14,3 +14,6 @@ pub mod mutators;
 pub mod query_executor;
 pub mod std_lib;
 pub mod validation;
+
+#[cfg(test)]
+mod testing;
