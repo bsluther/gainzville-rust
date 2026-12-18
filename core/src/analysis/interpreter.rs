@@ -47,34 +47,45 @@ impl Cell {
     }
 }
 
-/// The set of cells contained in slots for a given row.
+/// One tuple, in the relational sense. Contains values (Cells) keyed by the slot ID's.
 // Eventually this will want to hold Option<Cell>, when slots could be empty (eg due to aggregation
 // like averaging over no values).
-type Env = HashMap<SlotId, Cell>;
+pub type Tuple = HashMap<SlotId, Cell>;
 /// Backing values for a pipeline.
-struct Dataset {
+pub struct Dataset {
     forest: Forest,
 }
 impl Dataset {
+    pub fn from_entries(entries: Vec<Entry>) -> Self {
+        Dataset {
+            forest: Forest::from(entries),
+        }
+    }
+
+    /// Get all entries in the dataset, including templates.
+    pub fn entries(&self) -> impl Iterator<Item = &Entry> {
+        self.forest.entries()
+    }
+
     fn entry(&self, id: Uuid) -> Option<&Entry> {
         self.forest.entry(id)
     }
 }
 
-#[allow(unused)]
-fn eval_expr(expr: &Expr, env: &Env, dataset: &Dataset) -> EvalResult<Option<Cell>> {
+pub fn eval_expr(expr: &Expr, tuple: &Tuple, dataset: &Dataset) -> EvalResult<Option<Cell>> {
     match expr {
         Expr::Literal(lit) => match lit {
             LiteralExpr::Activity(id) => Ok(Some(Cell::Activity(*id))),
         },
         Expr::Binary(bin) => {
-            let lhs = eval_expr(&bin.lhs, env, dataset)?;
-            let rhs = eval_expr(&bin.rhs, env, dataset)?;
+            let lhs = eval_expr(&bin.lhs, tuple, dataset)?;
+            let rhs = eval_expr(&bin.rhs, tuple, dataset)?;
             eval_binary(bin.op, lhs, rhs)
         }
         Expr::SlotRef(id) => {
-            // Lookup the value in the slot in the current env.
-            env.get(id)
+            // Lookup the value in the slot in the current tuple.
+            tuple
+                .get(id)
                 .cloned()
                 // If the slot exists, wrap the value inside in an option.
                 .map(Some)
@@ -82,7 +93,7 @@ fn eval_expr(expr: &Expr, env: &Env, dataset: &Dataset) -> EvalResult<Option<Cel
                 .ok_or(EvalError::UnknownSlot { slot_id: *id })
         }
         Expr::EntryAccessor(EntryAccessorExpr { accessor, operand }) => {
-            let Some(operand) = eval_expr(operand, env, dataset)? else {
+            let Some(operand) = eval_expr(operand, tuple, dataset)? else {
                 // Operating over a row where the operand is absent - that's valid. Consider the
                 // query:
                 //   instant(nearest_ancestor_where(entry, activity == ClimbingSession))
@@ -148,96 +159,56 @@ fn eval_entry_accessor(
 mod tests {
     use crate::{
         analysis::{
-            expr::{
-                BinaryExpr, BinaryOp,
-                EntryAccessor::{self},
-                EntryAccessorExpr,
-                Expr::{self},
-                LiteralExpr, SlotId,
-            },
-            interpreter::{
-                Cell, Dataset, Env,
-                EvalError::{self},
-                eval_expr,
-            },
-            ty::TyKind::{self},
+            expr::{BinaryOp, SlotId},
+            interpreter::{Cell, Dataset, EvalError, Tuple, eval_expr},
+            ty::TyKind,
         },
-        forest::Forest,
-        models::entry::Entry,
-        testing::fixtures,
+        testing::{
+            constructors::{access_activity, activity, eq, slot_ref},
+            fixtures,
+        },
     };
     use std::{assert_matches, collections::HashMap};
     use uuid::Uuid;
 
-    fn new_env() -> Env {
+    fn new_tuple() -> Tuple {
         HashMap::new()
     }
 
     fn empty_dataset() -> Dataset {
-        Dataset {
-            forest: Forest::from(Vec::new()),
-        }
-    }
-
-    fn dataset_from(entries: Vec<Entry>) -> Dataset {
-        Dataset {
-            forest: Forest::from(entries),
-        }
-    }
-
-    fn eq(lhs: Expr, rhs: Expr) -> Expr {
-        Expr::Binary(BinaryExpr {
-            op: BinaryOp::Eq,
-            lhs: Box::new(lhs),
-            rhs: Box::new(rhs),
-        })
-    }
-
-    fn activity(act_id: Uuid) -> Expr {
-        Expr::Literal(LiteralExpr::Activity(act_id))
-    }
-
-    fn access_activity(of: Expr) -> Expr {
-        Expr::EntryAccessor(EntryAccessorExpr {
-            accessor: EntryAccessor::Activity,
-            operand: Box::new(of),
-        })
-    }
-
-    fn slot_ref(slot_id: SlotId) -> Expr {
-        Expr::SlotRef(slot_id)
+        Dataset::from_entries(Vec::new())
     }
 
     #[test]
     fn eval_activity_literal_equality() {
-        let env = new_env();
+        let tuple = new_tuple();
         let dataset = empty_dataset();
         let act1 = Uuid::new_v4();
         let act2 = Uuid::new_v4();
 
         let expr_true = eq(activity(act1), activity(act1));
         assert_eq!(
-            eval_expr(&expr_true, &env, &dataset).unwrap(),
+            eval_expr(&expr_true, &tuple, &dataset).unwrap(),
             Some(Cell::Boolean(true))
         );
 
         let expr_false = eq(activity(act1), activity(act2));
         assert_eq!(
-            eval_expr(&expr_false, &env, &dataset).unwrap(),
+            eval_expr(&expr_false, &tuple, &dataset).unwrap(),
             Some(Cell::Boolean(false))
         );
     }
 
     #[test]
     fn eval_invalid_operands() {
-        let env = new_env();
+        let tuple = new_tuple();
         let dataset = empty_dataset();
         let act = Uuid::new_v4();
         let expr_true = eq(activity(act), activity(act));
         let expr_invalid = eq(expr_true, activity(Uuid::new_v4()));
 
         assert_matches!(
-            eval_expr(&expr_invalid, &env, &dataset),
+            eval_expr(&expr_invalid, &tuple, &dataset),
             Err(EvalError::InvalidBinaryOperands {
                 op: BinaryOp::Eq,
                 lhs: TyKind::Boolean,
@@ -248,27 +219,27 @@ mod tests {
 
     #[test]
     fn eval_slot_ref() {
-        let mut env = new_env();
+        let mut tuple = new_tuple();
         let dataset = empty_dataset();
         let act_slot = SlotId(Uuid::new_v4());
         let act_id = Uuid::new_v4();
-        env.insert(act_slot, Cell::Activity(act_id));
+        tuple.insert(act_slot, Cell::Activity(act_id));
         let expr_act_eq = eq(slot_ref(act_slot), activity(act_id));
         let unknown_slot = Uuid::new_v4();
-        let expr_unknown_slot = Expr::SlotRef(SlotId(unknown_slot));
+        let expr_unknown_slot = slot_ref(SlotId(unknown_slot));
 
         assert_eq!(
-            eval_expr(&slot_ref(act_slot), &env, &dataset).unwrap(),
+            eval_expr(&slot_ref(act_slot), &tuple, &dataset).unwrap(),
             Some(Cell::Activity(act_id)),
             "slot should contain expected activity ID"
         );
         assert_eq!(
-            eval_expr(&expr_act_eq, &env, &dataset).unwrap(),
+            eval_expr(&expr_act_eq, &tuple, &dataset).unwrap(),
             Some(Cell::Boolean(true)),
             "slot(act_id) == literal(act_id) should evaluate to true"
         );
         assert_matches!(
-            eval_expr(&expr_unknown_slot, &env, &dataset),
+            eval_expr(&expr_unknown_slot, &tuple, &dataset),
             Err(EvalError::UnknownSlot { .. }),
             "reference to an unregistered slot should be an error"
         )
@@ -276,7 +247,7 @@ mod tests {
 
     #[test]
     fn eval_activity_accessor_equals_literal() {
-        let mut env = new_env();
+        let mut tuple = new_tuple();
         let mut dataset = empty_dataset();
         let act_id = Uuid::new_v4();
         let entry = fixtures::entry(Some(act_id));
@@ -286,24 +257,24 @@ mod tests {
 
         // 1. Slot is not registered and entry is not in the dataset.
         assert_eq!(
-            eval_expr(&expr, &env, &dataset).unwrap_err(),
+            eval_expr(&expr, &tuple, &dataset).unwrap_err(),
             EvalError::UnknownSlot {
                 slot_id: entry_slot_id
             }
         );
 
         // 2. Slot is registered but entry is not in the dataset.
-        env.insert(entry_slot_id, Cell::Entry(entry.id));
+        tuple.insert(entry_slot_id, Cell::Entry(entry.id));
         assert_eq!(
-            eval_expr(&expr, &env, &dataset).unwrap_err(),
+            eval_expr(&expr, &tuple, &dataset).unwrap_err(),
             EvalError::UnknownEntry { entry_id: entry.id }
         );
 
         // 3. Slot is registered and entry is in the dataset
         //  => entry.activity == activity evaluates to true.
-        dataset = dataset_from(vec![entry]);
+        dataset = Dataset::from_entries(vec![entry]);
         assert_eq!(
-            eval_expr(&expr, &env, &dataset).unwrap(),
+            eval_expr(&expr, &tuple, &dataset).unwrap(),
             Some(Cell::Boolean(true))
         );
     }
@@ -311,12 +282,12 @@ mod tests {
     #[test]
     fn eval_accessor_type_mismatch() {
         // Accessor applied to an expression that doesn't evaluate to an Entry.
-        let env = new_env();
+        let tuple = new_tuple();
         let dataset_empty = empty_dataset();
 
         let access_non_entry = access_activity(activity(Uuid::new_v4()));
         assert_matches!(
-            eval_expr(&access_non_entry, &env, &dataset_empty),
+            eval_expr(&access_non_entry, &tuple, &dataset_empty),
             Err(EvalError::TypeMismatch {
                 expected: TyKind::Entry,
                 found: TyKind::Activity
@@ -330,9 +301,9 @@ mod tests {
         // Comparing with eq should return None.
         let slot_id = SlotId(Uuid::new_v4());
         let entry = fixtures::entry(None);
-        let env = Env::from([(slot_id, Cell::Entry(entry.id))]);
-        let dataset = dataset_from(vec![entry]);
+        let tuple = Tuple::from([(slot_id, Cell::Entry(entry.id))]);
+        let dataset = Dataset::from_entries(vec![entry]);
         let expr = eq(access_activity(slot_ref(slot_id)), activity(Uuid::new_v4()));
-        assert_eq!(eval_expr(&expr, &env, &dataset).unwrap(), None);
+        assert_eq!(eval_expr(&expr, &tuple, &dataset).unwrap(), None);
     }
 }

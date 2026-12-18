@@ -23,6 +23,11 @@ impl Forest {
         self.data().iter().find(|e| e.id == id)
     }
 
+    /// Get all the entries in the forest, including templates.
+    pub fn entries(&self) -> impl Iterator<Item = &Entry> {
+        self.data().iter()
+    }
+
     /// All parentless entries, templates included. Internal: structural root
     /// set used for tree validation. Public callers want `roots` (log) or
     /// `template_root`.
