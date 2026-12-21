@@ -27,6 +27,8 @@ pub enum EvalError {
     UnknownEntry { entry_id: Uuid },
     #[error("Type mismatch: expected {expected:?}, found {found:?}.")]
     TypeMismatch { expected: TyKind, found: TyKind },
+    #[error("A segment must have at least one aggregation but this segment has zero.")]
+    MissingAggregation,
 }
 pub type EvalResult<T> = Result<T, EvalError>;
 
@@ -36,6 +38,7 @@ pub enum Cell {
     Activity(Uuid),
     Boolean(bool),
     Entry(Uuid),
+    Int(i64),
 }
 impl Cell {
     pub fn kind(&self) -> TyKind {
@@ -43,6 +46,7 @@ impl Cell {
             Cell::Activity(_) => TyKind::Activity,
             Cell::Boolean(_) => TyKind::Boolean,
             Cell::Entry(_) => TyKind::Entry,
+            Cell::Int(_) => TyKind::Int,
         }
     }
 }

@@ -309,6 +309,7 @@ struct NearestAncestorWhere {
 /// Considered: a separate AggExpr { Aggregation, Unary, Binary, Literal, ... } without explicit
 /// fold slots, but it forces duplicating every Expr to express post-aggregation expressions, even
 /// as Expr grows to include more variants.
+
 struct AggregateDef {
     /// The folds, each minting a slot.
     aggs: Vec<AggregateBinding>,

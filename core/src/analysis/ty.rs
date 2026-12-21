@@ -4,4 +4,5 @@ pub enum TyKind {
     Activity,
     Boolean,
     Entry,
+    Int,
 }
