@@ -132,6 +132,8 @@ fn eval_eq(lhs: Cell, rhs: Cell) -> EvalResult<Cell> {
     match (&lhs, &rhs) {
         (Cell::Activity(lhs_id), Cell::Activity(rhs_id)) => Ok(Cell::Boolean(lhs_id == rhs_id)),
         (Cell::Boolean(lhs), Cell::Boolean(rhs)) => Ok(Cell::Boolean(lhs == rhs)),
+        (Cell::Entry(lhs), Cell::Entry(rhs)) => Ok(Cell::Boolean(lhs == rhs)),
+        (Cell::Int(lhs), Cell::Int(rhs)) => Ok(Cell::Boolean(lhs == rhs)),
         _ => Err(EvalError::InvalidBinaryOperands {
             op: BinaryOp::Eq,
             lhs: lhs.kind(),

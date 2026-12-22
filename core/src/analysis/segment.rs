@@ -1,6 +1,3 @@
-// TODO: make a self-contained Pipeline (in a test, in fixtures, docs, somewhere) expressing the first
-//  use case implemented: counting tuples `WHERE entry.activity == <activity>`.
-
 use crate::analysis::{
     expr::{Expr, SlotId},
     interpreter::{Cell, Dataset, EvalError, EvalResult, Tuple, eval_expr},
@@ -22,7 +19,15 @@ pub enum Source {
 ///   filter -> group by -> aggregate -> having
 pub struct Segment {
     pub filters: Vec<Expr>,
+    pub group_by: Option<GroupByDef>,
     pub aggregations: Vec<AggregateDef>,
+}
+
+pub struct GroupByDef {
+    /// Slot the output goes into.
+    pub slot_id: SlotId,
+    /// The group by expression used to form group keys.
+    pub group_key: Expr,
 }
 
 pub struct AggregateDef {
@@ -46,18 +51,75 @@ pub fn eval_pipeline(pipeline: &Pipeline, dataset: &Dataset) -> EvalResult<Vec<T
         if segment.aggregations.is_empty() {
             return Err(EvalError::MissingAggregation);
         }
-        // Filter.
-        for pred in &segment.filters {
-            tuples = filter(tuples, pred, dataset)?;
-        }
-        // Aggregate.
-        let mut aggregates = Tuple::new();
-        for agg in &segment.aggregations {
-            aggregates.insert(agg.slot_id, eval_aggregation(&tuples, agg));
-        }
-        tuples = vec![aggregates]
+        tuples = eval_segment(tuples, segment, dataset)?;
     }
     Ok(tuples)
+}
+
+pub fn eval_segment(
+    tuples: Vec<Tuple>,
+    segment: &Segment,
+    dataset: &Dataset,
+) -> EvalResult<Vec<Tuple>> {
+    // Filter.
+    let filtered = segment
+        .filters
+        .iter()
+        .try_fold(tuples, |acc, pred| filter(acc, pred, dataset))?;
+    // Group by and aggregate.
+    let output = match &segment.group_by {
+        // No group by - treat all tuples as a single group.
+        None => vec![output_tuple(None, &filtered, &segment.aggregations)],
+        // Form groups, then aggregate groups into new slots.
+        Some(group_by) => eval_group_by(filtered, &group_by.group_key, dataset)?
+            .into_iter()
+            .map(|(key, members)| {
+                output_tuple(
+                    Some((group_by.slot_id, key)),
+                    &members,
+                    &segment.aggregations,
+                )
+            })
+            .collect(),
+    };
+    Ok(output)
+}
+
+fn output_tuple(key: Option<(SlotId, Cell)>, members: &[Tuple], aggs: &[AggregateDef]) -> Tuple {
+    let mut out = Tuple::new();
+    if let Some((slot_id, cell)) = key {
+        // Group keys mint a new slot in the output tuple.
+        out.insert(slot_id, cell);
+    }
+    for agg in aggs {
+        // Each aggregation over this group mints a new slot in the output tuple.
+        out.insert(agg.slot_id, eval_aggregation(members, agg));
+    }
+    out
+}
+
+type TupleGroup = (Cell, Vec<Tuple>);
+
+fn eval_group_by(
+    tuples: Vec<Tuple>,
+    group_key: &Expr,
+    dataset: &Dataset,
+) -> EvalResult<Vec<TupleGroup>> {
+    let mut groups: Vec<TupleGroup> = Vec::new();
+    for tuple in tuples {
+        let Some(key) = eval_expr(group_key, &tuple, dataset)? else {
+            // Drop tuples where the key is absent.
+            continue;
+        };
+
+        match groups.iter_mut().find(|(k, _)| *k == key) {
+            // If a group does not exist with this key, create one with this tuple.
+            None => groups.push((key, vec![tuple])),
+            // If a group exists with this key, add this tuple to it.
+            Some((_, members)) => members.push(tuple),
+        };
+    }
+    Ok(groups)
 }
 
 fn eval_aggregation(tuples: &[Tuple], aggregate_def: &AggregateDef) -> Cell {
@@ -106,7 +168,8 @@ mod tests {
             expr::SlotId,
             interpreter::{Cell, Dataset, EvalError, Tuple},
             segment::{
-                AggFunction, AggregateDef, Pipeline, Segment, eval_pipeline, filter, scan_entries,
+                AggFunction, AggregateDef, GroupByDef, Pipeline, Segment, Source, eval_pipeline,
+                filter, scan_entries,
             },
             ty::TyKind,
         },
@@ -183,13 +246,14 @@ mod tests {
 
         let segment = Segment {
             filters: vec![eq(access_activity(slot_ref(entry_slot)), activity(act_id))],
+            group_by: None,
             aggregations: vec![AggregateDef {
                 slot_id: count_slot,
                 function: AggFunction::Count,
             }],
         };
         let pipeline = Pipeline {
-            source: super::Source::Entries {
+            source: Source::Entries {
                 slot_id: entry_slot,
             },
             segments: vec![segment],
@@ -198,6 +262,60 @@ mod tests {
         assert_eq!(
             eval_pipeline(&pipeline, &dataset).unwrap(),
             vec![Tuple::from([(count_slot, Cell::Int(2))])]
+        );
+    }
+
+    /// SELECT activity, count(*) FROM entries GROUP BY activity
+    #[test]
+    fn count_entries_by_activity() {
+        let act_a = Uuid::new_v4();
+        let act_b = Uuid::new_v4();
+        let dataset = Dataset::from_entries(vec![
+            entry(Some(act_a)),
+            entry(Some(act_b)),
+            entry(Some(act_a)),
+            // No activity: the group key is absent, so this entry joins no group.
+            entry(None),
+            Entry {
+                is_template: true,
+                ..entry(Some(act_a))
+            },
+        ]);
+        let entry_slot = SlotId(Uuid::new_v4());
+        let activity_slot = SlotId(Uuid::new_v4());
+        let count_slot = SlotId(Uuid::new_v4());
+
+        let segment = Segment {
+            filters: vec![],
+            group_by: Some(GroupByDef {
+                slot_id: activity_slot,
+                group_key: access_activity(slot_ref(entry_slot)),
+            }),
+            aggregations: vec![AggregateDef {
+                slot_id: count_slot,
+                function: AggFunction::Count,
+            }],
+        };
+        let pipeline = Pipeline {
+            source: Source::Entries {
+                slot_id: entry_slot,
+            },
+            segments: vec![segment],
+        };
+
+        // One tuple per activity, in the order each activity is first seen.
+        assert_eq!(
+            eval_pipeline(&pipeline, &dataset).unwrap(),
+            vec![
+                Tuple::from([
+                    (activity_slot, Cell::Activity(act_a)),
+                    (count_slot, Cell::Int(2)),
+                ]),
+                Tuple::from([
+                    (activity_slot, Cell::Activity(act_b)),
+                    (count_slot, Cell::Int(1)),
+                ]),
+            ]
         );
     }
 }
