@@ -48,8 +48,11 @@ pub fn eval_pipeline(pipeline: &Pipeline, dataset: &Dataset) -> EvalResult<Vec<T
     };
     // Evaluate each segment.
     for segment in &pipeline.segments {
-        if segment.aggregations.is_empty() {
-            return Err(EvalError::MissingAggregation);
+        // A segment with no group_by and no aggregations isn't allowed.
+        // A segment with a group_by and no aggregations acts as a distinct operator over the
+        // groups: each group results in a tuple with just the group key (no aggregate slots).
+        if segment.group_by.is_none() && segment.aggregations.is_empty() {
+            return Err(EvalError::IncompleteSegment);
         }
         tuples = eval_segment(tuples, segment, dataset)?;
     }
@@ -85,6 +88,7 @@ pub fn eval_segment(
     Ok(output)
 }
 
+/// A group's output tuple is the group's key + the group's aggregate(s).
 fn output_tuple(key: Option<(SlotId, Cell)>, members: &[Tuple], aggs: &[AggregateDef]) -> Tuple {
     let mut out = Tuple::new();
     if let Some((slot_id, cell)) = key {
@@ -98,6 +102,7 @@ fn output_tuple(key: Option<(SlotId, Cell)>, members: &[Tuple], aggs: &[Aggregat
     out
 }
 
+/// A group of tuples created by a group_by: their shared group key and all the tuples in the group.
 type TupleGroup = (Cell, Vec<Tuple>);
 
 fn eval_group_by(
@@ -316,6 +321,56 @@ mod tests {
                     (count_slot, Cell::Int(1)),
                 ]),
             ]
+        );
+    }
+
+    /// SELECT count(*) FROM (SELECT DISTINCT activity FROM entries)
+    #[test]
+    fn count_distinct_activities() {
+        let act_a = Uuid::new_v4();
+        let act_b = Uuid::new_v4();
+        let dataset = Dataset::from_entries(vec![
+            entry(Some(act_a)),
+            entry(Some(act_b)),
+            entry(Some(act_a)),
+            entry(None),
+            Entry {
+                is_template: true,
+                ..entry(Some(act_a))
+            },
+        ]);
+        let entry_slot = SlotId(Uuid::new_v4());
+        let activity_slot = SlotId(Uuid::new_v4());
+        let count_slot = SlotId(Uuid::new_v4());
+
+        // A group_by with no aggregations: one tuple per distinct activity.
+        let distinct_activities = Segment {
+            filters: vec![],
+            group_by: Some(GroupByDef {
+                slot_id: activity_slot,
+                group_key: access_activity(slot_ref(entry_slot)),
+            }),
+            aggregations: vec![],
+        };
+        // Counts the first segment's output tuples.
+        let count = Segment {
+            filters: vec![],
+            group_by: None,
+            aggregations: vec![AggregateDef {
+                slot_id: count_slot,
+                function: AggFunction::Count,
+            }],
+        };
+        let pipeline = Pipeline {
+            source: Source::Entries {
+                slot_id: entry_slot,
+            },
+            segments: vec![distinct_activities, count],
+        };
+
+        assert_eq!(
+            eval_pipeline(&pipeline, &dataset).unwrap(),
+            vec![Tuple::from([(count_slot, Cell::Int(2))])]
         );
     }
 }

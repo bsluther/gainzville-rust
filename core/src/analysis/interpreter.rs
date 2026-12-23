@@ -27,8 +27,8 @@ pub enum EvalError {
     UnknownEntry { entry_id: Uuid },
     #[error("Type mismatch: expected {expected:?}, found {found:?}.")]
     TypeMismatch { expected: TyKind, found: TyKind },
-    #[error("A segment must have at least one aggregation but this segment has zero.")]
-    MissingAggregation,
+    #[error("Incomplete segment: a segment needs a group_by or at least one aggregation.")]
+    IncompleteSegment,
 }
 pub type EvalResult<T> = Result<T, EvalError>;
 
