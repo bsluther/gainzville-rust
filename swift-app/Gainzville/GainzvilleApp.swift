@@ -43,8 +43,16 @@ struct GainzvilleApp: App {
     /// sample data must never fall through to the real database. (It was
     /// debug-only at first, and a build made with `CONFIGURATION=Debug` — which
     /// sets the output folder but not the DEBUG flag — opened the real one.)
+    ///
+    /// Xcode Previews get the fixture too. To render any `#Preview`, Xcode
+    /// starts this app and runs `init`, and on macOS (no sandbox) the real
+    /// database is the user's own `~/Documents/gainzville.sqlite`, which a
+    /// preview of work-in-progress code shouldn't open. No preview reads this
+    /// client: each takes its own from `.gvPreview()`, the same instance.
     private static func makeClient() -> GvClient {
-        if CommandLine.arguments.contains("-previewData") {
+        let inXcodePreview =
+            ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
+        if inXcodePreview || CommandLine.arguments.contains("-previewData") {
             return GvPreview.client
         }
         return GvClient(core: try! makeCore())

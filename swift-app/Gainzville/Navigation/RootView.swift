@@ -99,5 +99,5 @@ private struct WriteFailureBanner: View {
 }
 
 #Preview {
-    RootView()
+    RootView().gvPreview()
 }

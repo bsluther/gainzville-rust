@@ -2,44 +2,18 @@
 
 UniFFI bridge crate that exposes the Gainzville Rust core to Swift. Zero business logic lives here — it is a thin synchronous wrapper around `gv_sqlite::SqliteClient`.
 
-## Regenerating Swift bindings
+## Rebuilding for the Swift app
 
-Run this any time the exported API changes (from workspace root):
-
-```sh
-# 1. Build a local debug dylib
-cargo build
-
-# 2. Generate bindings to staging dir
-cargo run --bin uniffi-bindgen -- generate \
-  --library target/debug/libgv_ffi.dylib \
-  --language swift \
-  --out-dir gv-ffi/bindings/
-
-# 3. Copy each file to its destination in swift-app
-cp gv-ffi/bindings/gv_ffi.swift          swift-app/Gainzville/gv_ffi.swift
-cp gv-ffi/bindings/gv_ffiFFI.h           swift-app/Frameworks/gv_ffiFFI.h
-cp gv-ffi/bindings/gv_ffiFFI.modulemap   swift-app/Frameworks/gv_ffiFFI.modulemap
-```
-
-## Rebuilding the XCFramework
-
-Run this any time the Rust implementation changes (from workspace root):
+Two scripts, run from the workspace root:
 
 ```sh
-cargo build --release --target aarch64-apple-ios
-cargo build --release --target aarch64-apple-ios-sim
-
-rm -rf swift-app/Frameworks/GvFfi.xcframework
-xcodebuild -create-xcframework \
-  -library target/aarch64-apple-ios/release/libgv_ffi.a \
-    -headers gv-ffi/bindings/ \
-  -library target/aarch64-apple-ios-sim/release/libgv_ffi.a \
-    -headers gv-ffi/bindings/ \
-  -output swift-app/Frameworks/GvFfi.xcframework
+./scripts/regen-bindings.sh      # the exported API changed: regenerate bindings, then rebuild
+./scripts/rebuild-xcframework.sh # implementation-only change: rebuild without regenerating
 ```
 
-Note: after replacing the XCFramework, Xcode picks up the change automatically on the next build.
+`regen-bindings.sh` builds a debug dylib, runs `uniffi-bindgen` on it, and copies `gv_ffi.swift`, `gv_ffiFFI.h` and `gv_ffiFFI.modulemap` into `swift-app/`. Both scripts then build the release dylib for each Apple target and call `scripts/assemble-xcframework.sh`, which wraps them as `GvFfi.framework` (a dynamic framework) inside `swift-app/Frameworks/GvFfi.xcframework`. Xcode picks up a replaced XCFramework on its next build.
+
+When to use which, and how to verify the app afterwards: `swift-app/SWIFT-APP.md`. Why a dynamic framework and not a static library: `docs/swift-architecture/rust-core-dynamic-framework.md`.
 
 ## Architecture
 

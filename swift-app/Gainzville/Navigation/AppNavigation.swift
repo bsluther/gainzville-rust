@@ -117,9 +117,9 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
 }
 
 #Preview("iOS") {
-    IOSNavigation()
+    IOSNavigation().gvPreview()
 }
 
 #Preview("macOS") {
-    MacNavigation()
+    MacNavigation().gvPreview()
 }
