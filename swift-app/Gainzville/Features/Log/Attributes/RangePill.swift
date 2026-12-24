@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Which end of a range an input edits. Shared by the numeric, select, and
-/// mass editors for focus state, presentation routing, and submit-advance.
+/// measure editors for focus state, presentation routing, and submit-advance.
 enum RangeEndpoint: Hashable {
     case min, max
 }
