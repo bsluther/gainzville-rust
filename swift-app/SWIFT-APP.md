@@ -54,7 +54,9 @@ When Rust code changes, agents and developers need to rebuild the Swift-facing a
 
 Both end by running `scripts/assemble-xcframework.sh`, which packages the release dylibs as a **dynamic framework** per platform (`GvFfi.framework` inside `Frameworks/GvFfi.xcframework`). Each app target links it and embeds it (the "Embed Frameworks" build phase). It carries only the binary: Swift still finds the C header and module map in `Frameworks/` through `SWIFT_INCLUDE_PATHS`.
 
-It is dynamic because of the Xcode canvas. The preview executor JIT-links an app's own object files and static archives, and leaves dynamic libraries to dyld. With the Rust core as a static `libgv_ffi.a`, the canvas crashed at the first `sqlite3_open_v2`: the JIT had given the bundled SQLite an address range and never mapped its code there (Xcode 27.3). The cause inside Xcode is not known; keeping Rust and SQLite out of the JIT avoids it.
+The xcframework is git-ignored, so it has to match the checkout. After switching to a commit from before 2026-12-24 (when the core was a static library), rebuild it with that commit's script; a dynamic xcframework there links but is never embedded, and the app fails at launch.
+
+It is dynamic because of Xcode Previews. Xcode links an app's own object files and static archives itself, in memory, to run a preview, and leaves dynamic libraries to dyld. With the Rust core as a static `libgv_ffi.a`, every preview crashed at the first `sqlite3_open_v2` (Xcode 27.3). The evidence, what was used before, the costs, and how to go back are in [`docs/swift-architecture/rust-core-dynamic-framework.md`](../docs/swift-architecture/rust-core-dynamic-framework.md).
 
 ## Verifying the Swift Build
 

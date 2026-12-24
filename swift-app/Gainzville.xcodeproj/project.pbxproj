@@ -654,11 +654,6 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				MARKETING_VERSION = 1.0;
-				OTHER_LDFLAGS = (
-					"$(inherited)",
-					"-framework",
-					SystemConfiguration,
-				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.gainzville.Gainzville-macOS";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
@@ -692,11 +687,6 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				MARKETING_VERSION = 1.0;
-				OTHER_LDFLAGS = (
-					"$(inherited)",
-					"-framework",
-					SystemConfiguration,
-				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.gainzville.Gainzville-macOS";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;

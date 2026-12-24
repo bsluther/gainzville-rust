@@ -23,7 +23,7 @@ This is the Ghostty principle applied: Swift owns `main()`, Rust is a library.
 core/          — domain model, Actions, Queries, Reader trait, Forest, AppState
 sqlite/        — SqliteClient, Reader impl, delta application
 gv-ffi/        — UniFFI bridge (new crate, zero logic — wraps sqlite/)
-  Cargo.toml   — crate-type = ["cdylib", "staticlib"]
+  Cargo.toml   — crate-type = ["cdylib"] (see rust-core-dynamic-framework.md)
   src/
     lib.rs     — uniffi::setup_scaffolding!()
     core.rs    — GainzvilleCore (UniFFI Object)

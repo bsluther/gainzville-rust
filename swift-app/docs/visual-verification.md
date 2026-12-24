@@ -22,7 +22,7 @@ All commands run from `swift-app/`.
      let it default to `swift-app/build/`.
    - Without `ARCHS=arm64 ONLY_ACTIVE_ARCH=YES` the build defaulted to **x86_64** and
      failed at link with `found architecture 'arm64', required architecture 'x86_64'`
-     against `libgv_ffi.a`. The FFI xcframework has an `ios-arm64-simulator` slice;
+     against the Rust library. The FFI xcframework has an `ios-arm64-simulator` slice;
      forcing arm64 (we're on Apple Silicon) makes them match.
 
 2. **Pick a simulator whose iOS ≥ the app's deployment target.**

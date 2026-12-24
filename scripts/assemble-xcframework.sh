@@ -4,14 +4,16 @@
 # Called by regen-bindings.sh and rebuild-xcframework.sh after their cargo
 # builds; run it alone to repackage without rebuilding.
 #
-# Why dynamic and not the static libgv_ffi.a: Xcode's preview canvas JIT-links
-# an app's object files and static archives itself, and leaves dynamic
-# libraries to dyld. JIT-linked, the bundled SQLite crashed the canvas at the
-# first sqlite3_open_v2 (its code was never mapped). As a framework the Rust
-# core and SQLite are loaded by dyld in the canvas, as they are in the app.
+# Why a dynamic framework and not a static library: Xcode Previews link an
+# app's object files and static archives themselves, in memory, and leave
+# dynamic libraries to dyld. Linked that way, the bundled SQLite crashed every
+# preview at the first sqlite3_open_v2 (its code was never mapped). As a
+# framework the Rust core and SQLite are loaded by dyld in previews, as they
+# are in the app. Full account, and what was used before:
+# docs/swift-architecture/rust-core-dynamic-framework.md
 #
 # The framework carries only the binary. Swift finds the C header and module
-# map in swift-app/Frameworks/ (SWIFT_INCLUDE_PATHS), as before.
+# map in swift-app/Frameworks/ (SWIFT_INCLUDE_PATHS).
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
