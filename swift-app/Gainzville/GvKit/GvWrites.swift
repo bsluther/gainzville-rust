@@ -7,7 +7,12 @@
 //  not the call sites.
 //
 //  Writes return at commit, and hooks follow on a later batch: nothing here
-//  reads its own write. A write that fails is logged and dropped.
+//  reads its own write.
+//
+//  A write that fails changes nothing. It is logged and reported to
+//  `failures`, which the app shows, so a caller doesn't have to handle it.
+//  Every helper also returns whether its write committed, for the caller that
+//  must react itself (an editor reverting a value that wasn't saved).
 //
 
 import Foundation
@@ -16,18 +21,24 @@ import os
 private let log = Logger(subsystem: "com.gainzville", category: "GvKit")
 
 extension GvClient {
-    func run(_ action: Action) {
+    /// Run one action. Returns whether it committed.
+    @discardableResult
+    func run(_ action: Action) -> Bool {
         do {
             try core.runAction(action: action)
+            return true
         } catch {
             log.error("write failed: \(String(describing: error), privacy: .public)")
+            failures.report(error)
+            return false
         }
     }
 
     // MARK: Entries
 
-    func moveEntry(_ entry: Entry, to position: Position) {
-        run(.moveEntry(MoveEntry(
+    @discardableResult
+    func moveEntry(_ entry: Entry, to position: Position) -> Bool {
+        return run(.moveEntry(MoveEntry(
             actorId: SYSTEM_ACTOR_ID,
             entryId: entry.id,
             position: position,
@@ -35,8 +46,9 @@ extension GvClient {
         )))
     }
 
-    func updateEntryTemporal(entry: Entry, temporal: Temporal) {
-        run(.moveEntry(MoveEntry(
+    @discardableResult
+    func updateEntryTemporal(entry: Entry, temporal: Temporal) -> Bool {
+        return run(.moveEntry(MoveEntry(
             actorId: SYSTEM_ACTOR_ID,
             entryId: entry.id,
             position: entry.position,
@@ -46,7 +58,8 @@ extension GvClient {
 
     /// Move an entry to root on the given day with a chosen start time.
     /// Preserves duration if set; replaces any prior start and drops any prior end.
-    func moveEntryToRoot(_ entry: Entry, startTime: Date) {
+    @discardableResult
+    func moveEntryToRoot(_ entry: Entry, startTime: Date) -> Bool {
         let ms = Int64(startTime.timeIntervalSince1970 * 1000)
         let newTemporal: Temporal = {
             switch entry.temporal {
@@ -58,7 +71,7 @@ extension GvClient {
                 return .startAndDuration(start: ms, durationMs: d)
             }
         }()
-        run(.moveEntry(MoveEntry(
+        return run(.moveEntry(MoveEntry(
             actorId: SYSTEM_ACTOR_ID,
             entryId: entry.id,
             position: nil,
@@ -66,21 +79,21 @@ extension GvClient {
         )))
     }
 
-    func createRootEntry(activityId: String?, name: String?, isSequence: Bool, for logDay: LogDay) {
+    @discardableResult
+    func createRootEntry(activityId: String?, name: String?, isSequence: Bool, for logDay: LogDay) -> Bool {
         let suggestedMs = read(.suggestedRootInsertionTime(on: logDay))
         // With an activity, instantiate its template (structure + default values);
         // the sheet's name/sequence are ignored since the template defines them.
         if let activityId {
-            run(.createEntryFromActivity(CreateEntryFromActivity(
+            return run(.createEntryFromActivity(CreateEntryFromActivity(
                 actorId: SYSTEM_ACTOR_ID,
                 activityId: activityId,
                 position: nil,
                 temporal: .start(start: suggestedMs),
                 isTemplate: false  // root entries created from the log are log entries
             )))
-            return
         }
-        run(.createEntry(CreateEntry(
+        return run(.createEntry(CreateEntry(
             actorId: SYSTEM_ACTOR_ID,
             entry: Entry(
                 id: UUID().uuidString,
@@ -98,21 +111,21 @@ extension GvClient {
     }
 
     /// Create a child of `parent` at `position` (from `.appendPosition(in:)`).
-    func createChildEntry(in parent: Entry, at position: Position, activityId: String?, name: String?, isSequence: Bool) {
+    @discardableResult
+    func createChildEntry(in parent: Entry, at position: Position, activityId: String?, name: String?, isSequence: Bool) -> Bool {
         // With an activity, instantiate its template under this parent. The
         // instantiated subtree's kind matches the parent: composing into a
         // template yields template entries; into the log, log entries.
         if let activityId {
-            run(.createEntryFromActivity(CreateEntryFromActivity(
+            return run(.createEntryFromActivity(CreateEntryFromActivity(
                 actorId: SYSTEM_ACTOR_ID,
                 activityId: activityId,
                 position: position,
                 temporal: .none,
                 isTemplate: parent.isTemplate
             )))
-            return
         }
-        run(.createEntry(CreateEntry(
+        return run(.createEntry(CreateEntry(
             actorId: SYSTEM_ACTOR_ID,
             entry: Entry(
                 id: UUID().uuidString,
@@ -132,16 +145,18 @@ extension GvClient {
         )))
     }
 
-    func updateEntryCompletion(entry: Entry, isComplete: Bool) {
-        run(.updateEntryCompletion(UpdateEntryCompletion(
+    @discardableResult
+    func updateEntryCompletion(entry: Entry, isComplete: Bool) -> Bool {
+        return run(.updateEntryCompletion(UpdateEntryCompletion(
             actorId: SYSTEM_ACTOR_ID,
             entryId: entry.id,
             isComplete: isComplete
         )))
     }
 
-    func deleteEntry(entry: Entry) {
-        run(.deleteEntryRecursive(DeleteEntryRecursive(
+    @discardableResult
+    func deleteEntry(entry: Entry) -> Bool {
+        return run(.deleteEntryRecursive(DeleteEntryRecursive(
             actorId: SYSTEM_ACTOR_ID,
             entryId: entry.id
         )))
@@ -150,8 +165,9 @@ extension GvClient {
     /// Toggle an entry between sequence and scalar. Converting a sequence to a
     /// scalar deletes its children (enforced in core); the UI should eventually
     /// confirm this destructive action.
-    func setIsSequence(entryId: String, isSequence: Bool) {
-        run(.updateEntry(UpdateEntry(
+    @discardableResult
+    func setIsSequence(entryId: String, isSequence: Bool) -> Bool {
+        return run(.updateEntry(UpdateEntry(
             actorId: SYSTEM_ACTOR_ID,
             entryId: entryId,
             change: .setIsSequence(isSequence)
@@ -161,8 +177,9 @@ extension GvClient {
     /// Toggle the sets presentation. Setting it requires the sets shape
     /// (sequence, ≥1 member, members share one activity — enforced in core);
     /// clearing it ("break out") is always legal.
-    func setDisplayAsSets(entryId: String, displayAsSets: Bool) {
-        run(.updateEntry(UpdateEntry(
+    @discardableResult
+    func setDisplayAsSets(entryId: String, displayAsSets: Bool) -> Bool {
+        return run(.updateEntry(UpdateEntry(
             actorId: SYSTEM_ACTOR_ID,
             entryId: entryId,
             change: .setDisplayAsSets(displayAsSets)
@@ -172,8 +189,9 @@ extension GvClient {
     /// Convert an entry into a sets sequence. The caller mints `sequenceId`
     /// (lowercased, to match ids as core emits them) so it can mark the
     /// replacement card expanded before it mounts.
-    func convertToSets(entry: Entry, sequenceId: String) {
-        run(.convertToSets(ConvertToSets(
+    @discardableResult
+    func convertToSets(entry: Entry, sequenceId: String) -> Bool {
+        return run(.convertToSets(ConvertToSets(
             actorId: SYSTEM_ACTOR_ID,
             entryId: entry.id,
             sequenceId: sequenceId
@@ -182,8 +200,9 @@ extension GvClient {
 
     /// Deep-copy an entry's subtree (exact copy, fresh ids), inserted
     /// immediately after the source among its siblings.
-    func duplicateEntry(entry: Entry) {
-        run(.duplicateEntry(DuplicateEntry(
+    @discardableResult
+    func duplicateEntry(entry: Entry) -> Bool {
+        return run(.duplicateEntry(DuplicateEntry(
             actorId: SYSTEM_ACTOR_ID,
             entryId: entry.id
         )))
@@ -193,12 +212,13 @@ extension GvClient {
 
     /// Update an entry's value for a given attribute. The value row must exist:
     /// callers reach this from attribute pairs in an entry's join.
+    @discardableResult
     func updateAttributeValue(
         entryId: String,
         attributeId: String,
         value: AttributeValue?
-    ) {
-        run(.updateAttributeValue(UpdateAttributeValue(
+    ) -> Bool {
+        return run(.updateAttributeValue(UpdateAttributeValue(
             actorId: SYSTEM_ACTOR_ID,
             entryId: entryId,
             attributeId: attributeId,
@@ -208,13 +228,15 @@ extension GvClient {
 
     /// Empty a value while keeping the attribute attached —
     /// `UpdateAttributeValue` with a `nil` value.
-    func clearAttributeValue(entryId: String, attributeId: String) {
-        updateAttributeValue(entryId: entryId, attributeId: attributeId, value: nil)
+    @discardableResult
+    func clearAttributeValue(entryId: String, attributeId: String) -> Bool {
+        return updateAttributeValue(entryId: entryId, attributeId: attributeId, value: nil)
     }
 
     /// Attach an attribute to an entry (creates its value row).
-    func attachValue(entryId: String, attributeId: String) {
-        run(.attachValue(AttachValue(
+    @discardableResult
+    func attachValue(entryId: String, attributeId: String) -> Bool {
+        return run(.attachValue(AttachValue(
             actorId: SYSTEM_ACTOR_ID,
             entryId: entryId,
             attributeId: attributeId
@@ -222,8 +244,9 @@ extension GvClient {
     }
 
     /// Detach an attribute from an entry (deletes its value row). Idempotent in core.
-    func removeAttribute(entryId: String, attributeId: String) {
-        run(.deleteAttributeValue(DeleteAttributeValue(
+    @discardableResult
+    func removeAttribute(entryId: String, attributeId: String) -> Bool {
+        return run(.deleteAttributeValue(DeleteAttributeValue(
             actorId: SYSTEM_ACTOR_ID,
             entryId: entryId,
             attributeId: attributeId
@@ -232,7 +255,8 @@ extension GvClient {
 
     // MARK: Library
 
-    func createActivity(name: String, description: String?) {
+    @discardableResult
+    func createActivity(name: String, description: String?) -> Bool {
         let activityId = UUID().uuidString
         let activity = Activity(
             id: activityId,
@@ -253,15 +277,16 @@ extension GvClient {
             isComplete: false,
             temporal: .none
         )
-        run(.createActivity(CreateActivity(
+        return run(.createActivity(CreateActivity(
             actorId: SYSTEM_ACTOR_ID,
             activity: activity,
             template: [template]
         )))
     }
 
-    func updateAttribute(attributeId: String, change: AttributeChange) {
-        run(.updateAttribute(UpdateAttribute(
+    @discardableResult
+    func updateAttribute(attributeId: String, change: AttributeChange) -> Bool {
+        return run(.updateAttribute(UpdateAttribute(
             actorId: SYSTEM_ACTOR_ID,
             attributeId: attributeId,
             change: change

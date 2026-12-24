@@ -12,9 +12,19 @@ Views talk to Rust only through `Gainzville/GvKit/`. How an answer is produced (
 
 - **Subscribe with a hook.** `@GvQuery(.allActivities) var activities: [Activity]`, or set `_join = GvQuery(.entryJoin(entry.id))` in `init` when the question depends on inputs. The first value is there on the first render, and the hook re-targets when the view is re-created with a different question. A `nil` id makes it inactive. Errors are on `$join.error`.
 - **Read once for imperative checks.** `gv.read(.wouldCreateCycle(entryId:under:))`. Questions that depend on the clock (`.suggestedRootInsertionTime`) must be read once, never subscribed: no data change would update them.
-- **Write through helpers.** `gv.moveEntry(...)` and the rest of `GvWrites.swift`. They return at commit and log failures. Hooks follow on a later batch, so nothing reads its own write; design for eventual updates. `gv` is `nil` in previews.
+- **Write through helpers.** `gv.moveEntry(...)` and the rest of `GvWrites.swift`. They return at commit. Hooks follow on a later batch, so nothing reads its own write; design for eventual updates. A failed write changes nothing, shows a banner (`GvFailures.swift`, drawn by `RootView`) and makes the helper return `false`, so a call site needs no error handling. Use the result only where a view holds its own copy of the input, as the attribute editors do: on blur they put the stored value back. `gv` is `nil` in a preview without `.gvPreview()` (see below).
 - **Use a view model only for real UI logic,** not to fetch data. An `@Observable` model, or a view that needs a query only some of the time, holds a `GvLiveQuery` box directly (see `TextAttribute`). The box must not sit inside an `ObservableObject`, which wouldn't forward its changes.
 - **Adding a question:** a struct and `Query` impl (`core/src/queries.rs`, or `gv-ui/src/queries.rs` if forest-backed), an arm in `ClientQuery`, `ClientQueryResponse` and `execute` (`client/queries.rs`), remote types in `gv-ffi/src/types.rs`, and a key in `GvQueries.swift`. Then run `scripts/regen-bindings.sh`.
+
+## Previews and Sample Data
+
+`GvPreview` (`Gainzville/GvKit/GvPreview.swift`) is a real `GvClient` over a throwaway database: the standard library plus a small log for today, seeded from Swift. Previews use it instead of a `nil` client, so they show data and are live (edits commit, hooks update).
+
+- **Any view:** end the preview with `.gvPreview()`. It injects the fixture client and the environment objects the app injects at its root.
+- **A log card:** `PreviewEntry(activity: "Strength Workout")` or `PreviewEntry(id: GvPreview.everyAttributeTypeId)` renders one fixture root through `EntryView`, expanded. This is the way to preview attribute editors, sets and children.
+- **A view that takes an `Activity`:** `PreviewActivity("Boulder") { ActivityDetailView(activity: $0) }`.
+- **The whole app on sample data:** launch with `-previewData` (add `-gv.isAuthenticated YES` to skip the login screen). The real database isn't opened.
+- **A new case:** add an entry to `Seed.run()` in `GvPreview.swift`. A rejected seed write asserts in debug builds.
 
 The database runs in WAL mode, so `-wal` and `-shm` files sit beside `gainzville.sqlite`. A backup or export must use SQLite's backup API or `VACUUM INTO`, never a file copy.
 
@@ -48,10 +58,10 @@ Run from `swift-app/` — use `-target`, not `-scheme` (scheme + destination hit
 
 ```bash
 # iOS
-xcodebuild -project Gainzville.xcodeproj -target Gainzville build CONFIGURATION=Debug 2>&1 | grep -E '(error:|BUILD SUCCEEDED|BUILD FAILED)'
+xcodebuild -project Gainzville.xcodeproj -target Gainzville -configuration Debug build 2>&1 | grep -E '(error:|BUILD SUCCEEDED|BUILD FAILED)'
 
 # macOS
-xcodebuild -project Gainzville.xcodeproj -target 'Gainzville macOS' build CONFIGURATION=Debug 2>&1 | grep -E '(error:|BUILD SUCCEEDED|BUILD FAILED)'
+xcodebuild -project Gainzville.xcodeproj -target 'Gainzville macOS' -configuration Debug build 2>&1 | grep -E '(error:|BUILD SUCCEEDED|BUILD FAILED)'
 ```
 
 SourceKit LSP will show false "Cannot find type" errors for FFI types (`FfiEntry`, `FfiTemporal`, etc.) and design tokens (`GvSpacing`, `Color.gvSurface`). These are noise — trust `xcodebuild` output for real errors.

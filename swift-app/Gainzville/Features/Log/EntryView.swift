@@ -667,12 +667,30 @@ private struct AttributesSection: View {
                     case .numeric(let p):     NumericAttribute(entry: entry, pair: p)
                     case .select(let p):      SelectAttribute(entry: entry, pair: p)
                     case .multiselect(let p): MultiselectAttribute(entry: entry, pair: p)
-                    case .mass(let p):        MassAttribute(entry: entry, pair: p)
-                    case .length(let p):      LengthAttribute(entry: entry, pair: p)
+                    case .mass(let p):        MeasureAttribute(entry: entry, pair: p)
+                    case .length(let p):      MeasureAttribute(entry: entry, pair: p)
                     case .text(let p):        TextAttribute(entry: entry, pair: p)
                     }
                 }
             }
         }
     }
+}
+
+// MARK: - Previews
+
+#Preview("Sequence of sets") {
+    PreviewEntry(activity: "Strength Workout").gvPreview()
+}
+
+#Preview("Every attribute type") {
+    PreviewEntry(id: GvPreview.everyAttributeTypeId).gvPreview()
+}
+
+#Preview("Scalar from activity") {
+    PreviewEntry(id: GvPreview.boulderId).gvPreview()
+}
+
+#Preview("Collapsed, complete") {
+    PreviewEntry(id: GvPreview.pullUpId, expanded: false).gvPreview()
 }

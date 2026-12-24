@@ -39,15 +39,33 @@ use uuid::Uuid;
 
 // --- Errors ---
 
+/// Why a call failed, split the way `DomainError` splits it: by who is at fault. Swift needs the
+/// split to tell "your change was refused" from "something is broken". Each case carries the
+/// error's message. `RejectReason` is not mirrored case by case: no caller branches on a reason
+/// yet, and a case can be added when one does.
 #[derive(uniffi::Error, thiserror::Error, Debug)]
 pub enum FfiError {
+    /// The action was correctly refused (validation, a missing reference, a state guard). Expected:
+    /// nothing changed and the app is fine.
     #[error("{0}")]
-    Generic(String),
+    Rejected(String),
+    /// The database or its machinery failed. Not a verdict on the action.
+    #[error("{0}")]
+    Database(String),
+    /// Stored state was found already broken. A bug.
+    #[error("{0}")]
+    InvariantViolation(String),
 }
 
 impl From<gv_core::error::DomainError> for FfiError {
     fn from(e: gv_core::error::DomainError) -> Self {
-        FfiError::Generic(e.to_string())
+        use gv_core::error::DomainError;
+        let message = e.to_string();
+        match e {
+            DomainError::Rejected(_) => FfiError::Rejected(message),
+            DomainError::Database(_) => FfiError::Database(message),
+            DomainError::InvariantViolation { .. } => FfiError::InvariantViolation(message),
+        }
     }
 }
 

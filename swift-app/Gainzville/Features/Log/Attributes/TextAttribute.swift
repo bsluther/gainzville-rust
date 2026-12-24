@@ -223,21 +223,23 @@ struct TextAttribute: View {
     // Text commits on blur (and on pick), not via a debounce: an autosave while
     // typing would write the in-progress value, which then refreshes the
     // history subscription and echoes back into this field's own suggestions.
+    //
+    // Returns whether a write committed. False covers both "nothing to commit"
+    // and "the write failed" (GvKit has already reported it): either way
+    // nothing was saved, and the blur handler puts the stored value back.
     @discardableResult
     private func flushNow() -> Bool {
         switch pendingCommit() {
         case nil:
             return false
         case .clear:
-            gv?.clearAttributeValue(entryId: entry.id, attributeId: pair.attrId)
-            return true
+            return gv?.clearAttributeValue(entryId: entry.id, attributeId: pair.attrId) ?? false
         case .set(let value):
-            gv?.updateAttributeValue(
+            return gv?.updateAttributeValue(
                 entryId: entry.id,
                 attributeId: pair.attrId,
                 value: .text(value)
-            )
-            return true
+            ) ?? false
         }
     }
 

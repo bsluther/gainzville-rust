@@ -133,7 +133,7 @@ private struct NumericConfigEditor: View {
 
     private func format(_ v: Double?) -> String {
         guard let v else { return "—" }
-        return config.integer ? String(Int(v.rounded())) : String(v)
+        return config.integer ? gvIntegerText(v) : String(v)
     }
 }
 
@@ -174,7 +174,8 @@ private struct NumericDefaultField: View {
             if config.default != nil { onCommit(nil) }
             return
         }
-        guard var v = Double(trimmed) else {
+        // `Double("inf")` and `Double("nan")` succeed; core would reject them.
+        guard var v = Double(trimmed), v.isFinite else {
             text = format(config.default)  // unparseable — revert
             return
         }
@@ -193,7 +194,7 @@ private struct NumericDefaultField: View {
 
     private func format(_ v: Double?) -> String {
         guard let v else { return "" }
-        return config.integer ? String(Int(v.rounded())) : String(v)
+        return config.integer ? gvIntegerText(v) : String(v)
     }
 }
 

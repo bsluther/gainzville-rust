@@ -22,7 +22,7 @@ use crate::{
         user::User,
     },
     queries::{
-        FindActivityById, FindActivityTemplateRoot, FindAncestors, FindAttributeById,
+        AllActorIds, FindActivityById, FindActivityTemplateRoot, FindAncestors, FindAttributeById,
         FindDescendants, FindEntryById, FindUserById, FindUserByUsername, FindValueByKey,
         FindValuesForEntries, IsEmailRegistered,
     },
@@ -149,6 +149,56 @@ fn validate_sets_shape(entry: &Entry, forest: &Forest) -> Result<()> {
     Ok(())
 }
 
+// --- Reference checks ---
+//
+// Why mutators check that the things an action names exist, when the database has foreign keys
+// for the same thing: both backends defer foreign-key checks to commit so the order of a
+// mutation's deltas doesn't matter. At commit the database reports only that some foreign key
+// failed. That can't be told apart from a mutator that produced an inconsistent set of deltas,
+// so it is reported as `Database`, which a simulator halts on. Checking here keeps "the action
+// named something that doesn't exist" a `Rejected` with a message, and leaves a commit-time
+// foreign-key failure meaning a bug in a mutator.
+
+/// Reject unless every id in `actor_ids` names an existing actor.
+///
+/// Reads every actor id, because that is the only actor query there is. That is one row on the
+/// client. A server with many users would be better served by a point lookup.
+async fn require_actors(
+    executor: &mut impl DomainQueryExecutor,
+    actor_ids: impl IntoIterator<Item = Uuid>,
+) -> Result<()> {
+    let known = executor.execute(AllActorIds).await?;
+    for actor_id in actor_ids {
+        if !known.contains(&actor_id) {
+            return Err(DomainError::Rejected(RejectReason::NotFound(format!(
+                "actor '{}' not found",
+                actor_id
+            ))));
+        }
+    }
+    Ok(())
+}
+
+/// Reject unless `activity_id` names an existing activity. `role` says what the activity is to
+/// the action, for the message ("source activity", "template entry's activity").
+async fn require_activity(
+    executor: &mut impl DomainQueryExecutor,
+    activity_id: Uuid,
+    role: &str,
+) -> Result<()> {
+    if executor
+        .execute(FindActivityById { id: activity_id })
+        .await?
+        .is_none()
+    {
+        return Err(DomainError::Rejected(RejectReason::NotFound(format!(
+            "{} '{}' not found",
+            role, activity_id
+        ))));
+    }
+    Ok(())
+}
+
 pub async fn create_user(
     executor: &mut impl DomainQueryExecutor,
     io: &dyn Io,
@@ -209,7 +259,7 @@ pub async fn create_user(
 }
 
 pub async fn create_activity(
-    _executor: &mut impl DomainQueryExecutor,
+    executor: &mut impl DomainQueryExecutor,
     io: &dyn Io,
     action: CreateActivity,
 ) -> Result<Mutation> {
@@ -247,6 +297,25 @@ pub async fn create_activity(
     // must already have the sets shape.
     for entry in action.template.iter().filter(|e| e.display_as_sets) {
         validate_sets_shape(entry, &template_forest)?;
+    }
+
+    // Everything the action names must exist (see "Reference checks" above): the owners, the
+    // source activity, and any other activity a template entry is an instance of. The activity
+    // being created is the one reference that can't exist yet.
+    require_actors(
+        executor,
+        std::iter::once(activity.owner_id).chain(action.template.iter().map(|e| e.owner_id)),
+    )
+    .await?;
+    if let Some(source_activity_id) = activity.source_activity_id {
+        require_activity(executor, source_activity_id, "source activity").await?;
+    }
+    let mut checked: Vec<Uuid> = vec![activity.id];
+    for activity_id in action.template.iter().filter_map(|e| e.activity_id) {
+        if !checked.contains(&activity_id) {
+            require_activity(executor, activity_id, "template entry's activity").await?;
+            checked.push(activity_id);
+        }
     }
 
     let insert_activity = Delta::Insert { new: activity };
@@ -292,7 +361,9 @@ pub async fn create_entry(
         )));
     }
 
-    // Check if referenced activity exists.
+    // Everything the action names must exist (see "Reference checks" above): the owner, the
+    // activity, and (below) the parent.
+    require_actors(executor, [action.entry.owner_id]).await?;
     if let Some(activity_id) = action.entry.activity_id {
         if executor
             .execute(FindActivityById { id: activity_id })
@@ -310,30 +381,34 @@ pub async fn create_entry(
     // log tree never mix. Enforced here (not just in move_entry) so no caller
     // can create a mismatched child that would then fail to move.
     if let Some(position) = &action.entry.position {
-        if let Some(parent) = executor
+        let Some(parent) = executor
             .execute(FindEntryById {
                 entry_id: position.parent_id,
             })
             .await?
-        {
-            if parent.is_template != action.entry.is_template {
-                return Err(DomainError::Rejected(RejectReason::Precondition(
-                    "child entry must match its parent's template/log kind",
-                )));
-            }
+        else {
+            return Err(DomainError::Rejected(RejectReason::NotFound(format!(
+                "create entry failed, parent entry '{}' not found",
+                position.parent_id
+            ))));
+        };
+        if parent.is_template != action.entry.is_template {
+            return Err(DomainError::Rejected(RejectReason::Precondition(
+                "child entry must match its parent's template/log kind",
+            )));
+        }
 
-            // Joining a sets sequence: the new member must match the members'
-            // shared activity (or shared anonymity).
-            if parent.display_as_sets {
-                let forest = load_subtree_forest(executor, parent.id).await?;
-                if let Some(required) =
-                    sets_member_activity_constraint(parent.id, &forest.children(parent.id))?
-                {
-                    if action.entry.activity_id != required {
-                        return Err(DomainError::Rejected(RejectReason::Precondition(
-                            "sets members must share one activity",
-                        )));
-                    }
+        // Joining a sets sequence: the new member must match the members'
+        // shared activity (or shared anonymity).
+        if parent.display_as_sets {
+            let forest = load_subtree_forest(executor, parent.id).await?;
+            if let Some(required) =
+                sets_member_activity_constraint(parent.id, &forest.children(parent.id))?
+            {
+                if action.entry.activity_id != required {
+                    return Err(DomainError::Rejected(RejectReason::Precondition(
+                        "sets members must share one activity",
+                    )));
                 }
             }
         }
@@ -918,7 +993,7 @@ pub async fn duplicate_entry(
 }
 
 pub async fn create_attribute(
-    _executor: &mut impl DomainQueryExecutor,
+    executor: &mut impl DomainQueryExecutor,
     io: &dyn Io,
     action: CreateAttribute,
 ) -> Result<Mutation> {
@@ -933,6 +1008,9 @@ pub async fn create_attribute(
     }
 
     attribute.config.validate()?;
+
+    // The owner must exist (see "Reference checks" above).
+    require_actors(executor, [attribute.owner_id]).await?;
 
     let insert_attribute = Delta::Insert { new: attribute };
 

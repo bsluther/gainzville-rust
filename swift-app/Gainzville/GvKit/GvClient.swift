@@ -79,6 +79,8 @@ private struct WeakSubscriber {
 @MainActor
 final class GvClient {
     let core: GainzvilleCore
+    /// Failed writes, for the app to show (see GvFailures.swift).
+    let failures = GvFailures()
     /// Subscription id -> the hooks holding it. Identical queries share one id
     /// (Rust refcounts them), so several hooks can sit behind one id.
     private var routes: [UInt64: [WeakSubscriber]] = [:]
