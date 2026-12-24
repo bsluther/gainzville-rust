@@ -4,15 +4,15 @@ struct EditAttributesView: View {
     let entry: Entry
     let entryName: String
     /// Whether the entry belongs to an activity. Without one there is no
-    /// "All entries" (activity default) column.
+    /// activity column (the activity's default; see "Columns" below).
     let hasActivity: Bool
     @Binding var isPresented: Bool
 
     /// All attributes owned by the entry's owner.
     @GvQuery private var attributes: [Attribute]
     @GvQuery private var entryJoin: EntryJoin?
-    /// The activity's template root, for the "All entries" column. Inactive if
-    /// the entry has no activity or is nested in a template, where that column
+    /// The activity's template root, for the activity column. Inactive if the
+    /// entry has no activity or is nested in a template, where that column
     /// isn't shown.
     @GvQuery private var templateJoin: EntryJoin?
     @Environment(\.gvClient) private var gv
@@ -34,19 +34,27 @@ struct EditAttributesView: View {
         _templateJoin = GvQuery(.activityTemplateJoin(entry.isNestedInTemplate ? nil : entry.activityId))
     }
 
-    // Columns. A log entry has "This entry" and, if it has an activity, "All
-    // entries" (the activity's template root). A template entry has one column:
-    //   - A template root is what "All entries" edits, so "This entry" would be
-    //     a second column of the same checkboxes.
+    // Columns. There are two kinds: the entry column toggles an attribute on
+    // this entry, the activity column on its activity's template root. A log
+    // entry has the first as "This entry" and, if it has an activity, the
+    // second as "All entries". A template entry has one column, always headed
+    // "All entries", since what a template holds is what every entry logged
+    // from it gets:
+    //   - A template root is its activity's template root, so the two columns
+    //     would be the same checkboxes. It has the activity column.
     //   - An entry nested in a template configures the template it sits in, so
-    //     it keeps "This entry" (its own copy there). Its own activity's
+    //     it has the entry column (its own copy there). Its own activity's
     //     default is edited from that activity, not from here.
 
-    private var showsThisEntryColumn: Bool {
+    private var showsEntryColumn: Bool {
         !(hasActivity && entry.isTemplateRoot)
     }
 
-    private var showsAllEntriesColumn: Bool {
+    private var entryColumnTitle: String {
+        entry.isNestedInTemplate ? "All entries" : "This entry"
+    }
+
+    private var showsActivityColumn: Bool {
         hasActivity && !entry.isNestedInTemplate
     }
 
@@ -144,8 +152,8 @@ struct EditAttributesView: View {
         if !hasSnapshot {
             // Group order (frozen at open): attributes on this entry first, then
             // attributes on the activity (template), then the rest — each group
-            // alphabetical. Without an "All entries" column the activity group
-            // is empty.
+            // alphabetical. Without the activity column the activity group is
+            // empty.
             let onEntry = all.filter { attachedIds.contains($0.id) }.sorted(by: byName)
             let onActivity = all
                 .filter { !attachedIds.contains($0.id) && activityAttachedIds.contains($0.id) }
@@ -171,14 +179,15 @@ struct EditAttributesView: View {
                 .foregroundStyle(Color.gvTextSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 0) {
-                if showsThisEntryColumn {
-                    Text("This entry")
+                if showsEntryColumn {
+                    Text(entryColumnTitle)
                         .font(.gvCaption)
                         .foregroundStyle(Color.gvTextSecondary)
                         .multilineTextAlignment(.center)
+                        .lineLimit(2)
                         .frame(width: 44)
                 }
-                if showsAllEntriesColumn {
+                if showsActivityColumn {
                     Text("All entries")
                         .font(.gvCaption)
                         .foregroundStyle(Color.gvTextSecondary)
@@ -199,13 +208,13 @@ struct EditAttributesView: View {
                 .foregroundStyle(Color.gvTextPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 0) {
-                if showsThisEntryColumn {
+                if showsEntryColumn {
                     GvCheckbox(checked: attachedIds.contains(attr.id)) {
                         toggle(attr.id, on: entry.id, attached: attachedIds.contains(attr.id))
                     }
                     .frame(width: 44)
                 }
-                if showsAllEntriesColumn {
+                if showsActivityColumn {
                     // Under materialization this affects future instances only,
                     // not existing log entries.
                     GvCheckbox(checked: activityAttachedIds.contains(attr.id)) {
