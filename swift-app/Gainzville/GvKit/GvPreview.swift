@@ -7,6 +7,7 @@
 //
 //      #Preview { NavigationStack { LogView() }.gvPreview() }
 //      #Preview { PreviewEntry(activity: "Strength Workout").gvPreview() }
+//      #Preview { PreviewEntryRows(GvPreview.boulderId) { TemporalAttribute(entry: $0.entry) }.gvPreview() }
 //
 //  It is the same Rust core as the app: hooks subscribe, writes commit and
 //  batches follow, so a preview is live (edit a value, drag an entry). Launching
@@ -39,6 +40,10 @@ enum GvPreview {
     /// A scalar entry carrying one attribute of every type, some as ranges and
     /// one left empty.
     static let everyAttributeTypeId = "00000000-0000-4000-9000-000000000003"
+    /// The same attributes in the states `everyAttributeTypeId` doesn't show: a
+    /// range where it has an exact value, an exact value where it has a range,
+    /// and the select, multiselect and text ones left empty.
+    static let rangesAndEmptiesId = "00000000-0000-4000-9000-000000000004"
 
     private static let filePrefix = "gv-preview-"
 
@@ -137,6 +142,20 @@ private struct Seed {
                 ("Climb Tag", .multiselect(Array(climbTags.prefix(3)))),
                 ("Notes", .text("Felt strong on the first two sets.\nLeft shoulder tight on the last one.")),
                 ("Location", .text("Home wall")),
+            ]
+        )
+
+        entry(
+            GvPreview.rangesAndEmptiesId, name: "Ranges and empties",
+            temporal: .start(start: time(12, 30)),
+            values: [
+                ("Reps", .numeric(.range(min: 8, max: 12))),
+                ("RPE", .numeric(.exact(7.5))),
+                ("Load", .mass(.exact(MassMeasurement(unit: .kilogram, value: 20)))),
+                ("Distance", nil),
+                ("V Grade", nil),
+                ("Climb Tag", nil),
+                ("Notes", nil),
             ]
         )
     }
@@ -282,6 +301,7 @@ struct PreviewEntry: View {
             }
         }
         .background(Color.gvBackground)
+        .gvAttributeKeyboardBar()
     }
 }
 
@@ -322,5 +342,88 @@ struct PreviewActivity<Content: View>: View {
         } else {
             ContentUnavailableView("No activity named \(name)", systemImage: "questionmark.square.dashed")
         }
+    }
+}
+
+/// A standard-library attribute by name, for previewing views that take an
+/// `Attribute`.
+struct PreviewAttribute<Content: View>: View {
+    private let name: String
+    private let content: (Attribute) -> Content
+    @GvQuery(.allAttributes) private var attributes: [Attribute]
+
+    init(_ name: String, @ViewBuilder content: @escaping (Attribute) -> Content) {
+        self.name = name
+        self.content = content
+    }
+
+    var body: some View {
+        if let attribute = attributes.first(where: { $0.name == name }) {
+            content(attribute)
+        } else {
+            ContentUnavailableView("No attribute named \(name)", systemImage: "questionmark.square.dashed")
+        }
+    }
+}
+
+/// A fixture entry with what `EntryView` reads for it (activity, attributes,
+/// display name), for previewing views that take an `Entry` or its
+/// `AttributePair`s.
+struct PreviewEntryJoin<Content: View>: View {
+    private let content: (EntryJoin) -> Content
+    @GvQuery private var join: EntryJoin?
+
+    /// A fixture entry with an id minted by the seed (`GvPreview.boulderId`, …).
+    init(_ entryId: String, @ViewBuilder content: @escaping (EntryJoin) -> Content) {
+        self.content = content
+        _join = GvQuery(.entryJoin(entryId))
+    }
+
+    var body: some View {
+        if let join {
+            content(join)
+        } else {
+            ContentUnavailableView("No such fixture entry", systemImage: "questionmark.square.dashed")
+        }
+    }
+}
+
+/// Rows of an entry card on their own (an attribute editor, the time row),
+/// without the rest of `EntryView`. One card per fixture entry, titled with
+/// the entry's name; `rows` is called with each. The card surface and the
+/// keyboard bar are what the log gives these rows.
+struct PreviewEntryRows<Rows: View>: View {
+    private let entryIds: [String]
+    private let rows: (EntryJoin) -> Rows
+
+    init(_ entryIds: String..., @ViewBuilder rows: @escaping (EntryJoin) -> Rows) {
+        self.entryIds = entryIds
+        self.rows = rows
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: GvSpacing.lg) {
+                ForEach(entryIds, id: \.self) { id in
+                    PreviewEntryJoin(id) { join in
+                        VStack(alignment: .leading, spacing: GvSpacing.entrySpacing) {
+                            Text(join.displayName)
+                                .font(.gvBody)
+                                .foregroundStyle(Color.entryTextPrimary)
+                            VStack(alignment: .leading, spacing: GvSpacing.lg) {
+                                rows(join)
+                            }
+                        }
+                        .padding(GvSpacing.entrySpacing)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .entryContainerStyle(isSequence: false)
+                    }
+                }
+            }
+            .padding(GvSpacing.lg)
+            .gvReadableWidth()
+        }
+        .background(Color.gvBackground)
+        .gvAttributeKeyboardBar()
     }
 }

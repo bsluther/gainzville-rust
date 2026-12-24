@@ -748,3 +748,11 @@ private func formatRange(startMs: Int64, endMs: Int64, durationMs: Int64) -> Str
         return "\(formatDate(from: start)) – \(formatDate(from: end))"
     }
 }
+
+// Start only, start and duration, start and end.
+#Preview {
+    PreviewEntryRows(GvPreview.pullUpId, GvPreview.boulderId, GvPreview.everyAttributeTypeId) { join in
+        TemporalAttribute(entry: join.entry)
+    }
+    .gvPreview()
+}

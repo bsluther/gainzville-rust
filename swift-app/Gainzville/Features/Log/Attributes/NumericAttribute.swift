@@ -322,3 +322,12 @@ struct NumericAttribute: View {
         return Self.formatter.string(from: v as NSNumber) ?? String(v)
     }
 }
+
+#Preview {
+    PreviewEntryRows(GvPreview.everyAttributeTypeId, GvPreview.rangesAndEmptiesId) { join in
+        ForEach(join.attributes) { pair in
+            if case .numeric(let p) = pair { NumericAttribute(entry: join.entry, pair: p) }
+        }
+    }
+    .gvPreview()
+}
