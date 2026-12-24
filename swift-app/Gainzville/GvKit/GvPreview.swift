@@ -243,6 +243,7 @@ private struct GvPreviewEnvironment: ViewModifier {
             .environmentObject(dragState)
             .environmentObject(attributeFocus)
             .environmentObject(autocomplete)
+            .gvAppearance()
     }
 }
 

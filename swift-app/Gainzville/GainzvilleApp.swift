@@ -67,6 +67,7 @@ struct GainzvilleApp: App {
                 .environmentObject(dragState)
                 .environmentObject(attributeFocus)
                 .environmentObject(autocomplete)
+                .gvAppearance()
                 #if os(macOS)
                 // The per-view `.background(Color.gvBackground)` modifiers paint
                 // the sidebar and detail correctly, but the bare window region
