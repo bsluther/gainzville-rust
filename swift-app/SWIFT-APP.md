@@ -58,10 +58,10 @@ Run from `swift-app/` — use `-target`, not `-scheme` (scheme + destination hit
 
 ```bash
 # iOS
-xcodebuild -project Gainzville.xcodeproj -target Gainzville build CONFIGURATION=Debug 2>&1 | grep -E '(error:|BUILD SUCCEEDED|BUILD FAILED)'
+xcodebuild -project Gainzville.xcodeproj -target Gainzville -configuration Debug build 2>&1 | grep -E '(error:|BUILD SUCCEEDED|BUILD FAILED)'
 
 # macOS
-xcodebuild -project Gainzville.xcodeproj -target 'Gainzville macOS' build CONFIGURATION=Debug 2>&1 | grep -E '(error:|BUILD SUCCEEDED|BUILD FAILED)'
+xcodebuild -project Gainzville.xcodeproj -target 'Gainzville macOS' -configuration Debug build 2>&1 | grep -E '(error:|BUILD SUCCEEDED|BUILD FAILED)'
 ```
 
 SourceKit LSP will show false "Cannot find type" errors for FFI types (`FfiEntry`, `FfiTemporal`, etc.) and design tokens (`GvSpacing`, `Color.gvSurface`). These are noise — trust `xcodebuild` output for real errors.
