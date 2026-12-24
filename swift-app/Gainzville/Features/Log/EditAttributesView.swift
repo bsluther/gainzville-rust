@@ -223,3 +223,17 @@ struct EditAttributesView: View {
     }
     #endif
 }
+
+#Preview {
+    NavigationStack {
+        PreviewEntryJoin(GvPreview.boulderId) { join in
+            EditAttributesView(
+                entry: join.entry,
+                entryName: join.displayName,
+                hasActivity: join.activity != nil,
+                isPresented: .constant(true)
+            )
+        }
+    }
+    .gvPreview()
+}

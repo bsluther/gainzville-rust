@@ -492,3 +492,45 @@ private extension AttributeConfig {
         }
     }
 }
+
+#Preview("Numeric") {
+    NavigationStack {
+        PreviewAttribute("Reps") { AttributeDetailView(attribute: $0) }
+    }
+    .gvPreview()
+}
+
+#Preview("Select") {
+    NavigationStack {
+        PreviewAttribute("V Grade") { AttributeDetailView(attribute: $0) }
+    }
+    .gvPreview()
+}
+
+#Preview("Multiselect") {
+    NavigationStack {
+        PreviewAttribute("Climb Tag") { AttributeDetailView(attribute: $0) }
+    }
+    .gvPreview()
+}
+
+#Preview("Mass") {
+    NavigationStack {
+        PreviewAttribute("Load") { AttributeDetailView(attribute: $0) }
+    }
+    .gvPreview()
+}
+
+#Preview("Length") {
+    NavigationStack {
+        PreviewAttribute("Distance") { AttributeDetailView(attribute: $0) }
+    }
+    .gvPreview()
+}
+
+#Preview("Text") {
+    NavigationStack {
+        PreviewAttribute("Location") { AttributeDetailView(attribute: $0) }
+    }
+    .gvPreview()
+}

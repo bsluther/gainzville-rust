@@ -202,3 +202,12 @@ private struct MultiselectOptionRow: View {
         .buttonStyle(.plain)
     }
 }
+
+#Preview {
+    PreviewEntryRows(GvPreview.everyAttributeTypeId, GvPreview.rangesAndEmptiesId) { join in
+        ForEach(join.attributes) { pair in
+            if case .multiselect(let p) = pair { MultiselectAttribute(entry: join.entry, pair: p) }
+        }
+    }
+    .gvPreview()
+}

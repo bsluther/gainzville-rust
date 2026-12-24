@@ -534,3 +534,16 @@ extension LengthUnit: MeasureUnit {
         }
     }
 }
+
+#Preview("Mass and length") {
+    PreviewEntryRows(GvPreview.everyAttributeTypeId, GvPreview.rangesAndEmptiesId) { join in
+        ForEach(join.attributes) { pair in
+            switch pair {
+            case .mass(let p):   MeasureAttribute(entry: join.entry, pair: p)
+            case .length(let p): MeasureAttribute(entry: join.entry, pair: p)
+            default:             EmptyView()
+            }
+        }
+    }
+    .gvPreview()
+}

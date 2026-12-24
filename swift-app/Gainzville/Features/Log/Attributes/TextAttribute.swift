@@ -253,3 +253,12 @@ struct TextAttribute: View {
         return .set(text)
     }
 }
+
+#Preview {
+    PreviewEntryRows(GvPreview.everyAttributeTypeId, GvPreview.rangesAndEmptiesId) { join in
+        ForEach(join.attributes) { pair in
+            if case .text(let p) = pair { TextAttribute(entry: join.entry, pair: p) }
+        }
+    }
+    .gvPreview()
+}
