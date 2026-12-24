@@ -34,6 +34,12 @@ struct EditAttributesView: View {
         _templateJoin = GvQuery(.activityTemplateJoin(entry.activityId))
     }
 
+    /// An activity's template root is what "All entries" edits, so there
+    /// "This entry" would be a second column of the same checkboxes.
+    private var showsThisEntryColumn: Bool {
+        !(hasActivity && entry.isTemplate && entry.position == nil)
+    }
+
     private var attachedIds: Set<String> {
         Set((entryJoin?.attributes ?? []).map { $0.id })
     }
@@ -154,11 +160,13 @@ struct EditAttributesView: View {
                 .foregroundStyle(Color.gvTextSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 0) {
-                Text("This entry")
-                    .font(.gvCaption)
-                    .foregroundStyle(Color.gvTextSecondary)
-                    .multilineTextAlignment(.center)
-                    .frame(width: 44)
+                if showsThisEntryColumn {
+                    Text("This entry")
+                        .font(.gvCaption)
+                        .foregroundStyle(Color.gvTextSecondary)
+                        .multilineTextAlignment(.center)
+                        .frame(width: 44)
+                }
                 if hasActivity {
                     Text("All entries")
                         .font(.gvCaption)
@@ -180,10 +188,12 @@ struct EditAttributesView: View {
                 .foregroundStyle(Color.gvTextPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 0) {
-                GvCheckbox(checked: attachedIds.contains(attr.id)) {
-                    toggle(attr.id, on: entry.id, attached: attachedIds.contains(attr.id))
+                if showsThisEntryColumn {
+                    GvCheckbox(checked: attachedIds.contains(attr.id)) {
+                        toggle(attr.id, on: entry.id, attached: attachedIds.contains(attr.id))
+                    }
+                    .frame(width: 44)
                 }
-                .frame(width: 44)
                 if hasActivity {
                     // Under materialization this affects future instances only,
                     // not existing log entries.
@@ -224,7 +234,7 @@ struct EditAttributesView: View {
     #endif
 }
 
-#Preview {
+#Preview("Log entry") {
     NavigationStack {
         PreviewEntryJoin(GvPreview.boulderId) { join in
             EditAttributesView(
@@ -236,4 +246,32 @@ struct EditAttributesView: View {
         }
     }
     .gvPreview()
+}
+
+#Preview("Activity template") {
+    NavigationStack {
+        PreviewActivity("Boulder") { PreviewTemplateAttributes(activity: $0) }
+    }
+    .gvPreview()
+}
+
+// An activity's template root, as the entry menu in ActivityDetailView opens
+// this view for it.
+private struct PreviewTemplateAttributes: View {
+    @GvQuery private var join: EntryJoin?
+
+    init(activity: Activity) {
+        _join = GvQuery(.activityTemplateJoin(activity.id))
+    }
+
+    var body: some View {
+        if let join {
+            EditAttributesView(
+                entry: join.entry,
+                entryName: join.displayName,
+                hasActivity: join.activity != nil,
+                isPresented: .constant(true)
+            )
+        }
+    }
 }
