@@ -676,3 +676,21 @@ private struct AttributesSection: View {
         }
     }
 }
+
+// MARK: - Previews
+
+#Preview("Sequence of sets") {
+    PreviewEntry(activity: "Strength Workout").gvPreview()
+}
+
+#Preview("Every attribute type") {
+    PreviewEntry(id: GvPreview.everyAttributeTypeId).gvPreview()
+}
+
+#Preview("Scalar from activity") {
+    PreviewEntry(id: GvPreview.boulderId).gvPreview()
+}
+
+#Preview("Collapsed, complete") {
+    PreviewEntry(id: GvPreview.pullUpId, expanded: false).gvPreview()
+}

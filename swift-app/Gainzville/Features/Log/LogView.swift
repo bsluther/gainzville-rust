@@ -246,8 +246,6 @@ private struct LogCalendarPickerContent: View {
 #Preview {
     NavigationStack {
         LogView()
-            .environmentObject(LogDayStore())
-            .environmentObject(DragState())
-            .environmentObject(AutocompleteCoordinator())
     }
+    .gvPreview()
 }

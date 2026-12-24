@@ -46,6 +46,11 @@ All commands run from `swift-app/`.
 
 ## The "replica scaffold" technique
 
+> **Update:** the app no longer has to launch with an empty log. `xcrun simctl launch booted
+> com.gainzville.Gainzville -previewData -gv.isAuthenticated YES` starts it on the preview
+> fixture (see "Previews and Sample Data" in SWIFT-APP.md), and a scaffold can show a real
+> card with `PreviewEntry(id: GvPreview.everyAttributeTypeId).gvPreview()`.
+
 The component under test (a picker-sheet action bar) is reached only after several
 taps: create entry → expand → expand Time → tap the Duration pill. `simctl` has **no
 tap command**, and the app launches with an empty log, so driving to the real screen

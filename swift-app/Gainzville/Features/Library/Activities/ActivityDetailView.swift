@@ -85,3 +85,10 @@ struct ActivityDetailView: View {
         .navigationTitle(activity.name)
     }
 }
+
+#Preview {
+    NavigationStack {
+        PreviewActivity("Strength Workout") { ActivityDetailView(activity: $0) }
+    }
+    .gvPreview()
+}

@@ -17,23 +17,34 @@ struct GainzvilleApp: App {
     let autocomplete: AutocompleteCoordinator
 
     init() {
-        let c = try! makeCore()
         // Live queries (GvKit). Registers the batch listener, so it must exist
         // before any @GvQuery subscribes.
-        let gv = GvClient(core: c)
+        let gv = Self.makeClient()
 
         // Debug seeds — uncomment once on a fresh DB, then re-comment.
-//         try? c.devSeedStdLib()                       // creates Reps, Load, Outcome, YDS Grade attrs
-//          try? c.devCreateArbitraryEntries(count: 20)  // requires at least one activity to exist
-//          try? c.devCreateArbitraryValues(count: 40)   // requires at least one entry and one attribute
+//         try? gv.core.devSeedStdLib()                       // creates Reps, Load, Outcome, YDS Grade attrs
+//          try? gv.core.devCreateArbitraryEntries(count: 20)  // requires at least one activity to exist
+//          try? gv.core.devCreateArbitraryValues(count: 40)   // requires at least one entry and one attribute
         // Debug: uncomment to auto-create an activity every 10 s for testing.
-        // c.startBackgroundTicker()
+        // gv.core.startBackgroundTicker()
         gvClient = gv
         entryExpansion = EntryExpansion()
         logDayStore = LogDayStore()
         dragState = DragState()
         attributeFocus = AttributeFocusModel()
         autocomplete = AutocompleteCoordinator()
+    }
+
+    /// The app's client. In debug builds the `-previewData` launch argument
+    /// swaps in the preview fixture (a throwaway database with sample data, see
+    /// GvPreview.swift), so the app can be tried out without touching real data.
+    private static func makeClient() -> GvClient {
+        #if DEBUG
+        if CommandLine.arguments.contains("-previewData") {
+            return GvPreview.client
+        }
+        #endif
+        return GvClient(core: try! makeCore())
     }
 
     var body: some Scene {
