@@ -52,6 +52,10 @@ When Rust code changes, agents and developers need to rebuild the Swift-facing a
 
 `regen-bindings.sh` regenerates `gv_ffi.swift` + headers, then rebuilds the xcframework. `rebuild-xcframework.sh` skips binding regeneration. **When in doubt, use `regen-bindings.sh`** — a mismatch between the Swift bindings and the compiled library causes a fatal crash at launch.
 
+Both end by running `scripts/assemble-xcframework.sh`, which packages the release dylibs as a **dynamic framework** per platform (`GvFfi.framework` inside `Frameworks/GvFfi.xcframework`). Each app target links it and embeds it (the "Embed Frameworks" build phase). It carries only the binary: Swift still finds the C header and module map in `Frameworks/` through `SWIFT_INCLUDE_PATHS`.
+
+It is dynamic because of the Xcode canvas. The preview executor JIT-links an app's own object files and static archives, and leaves dynamic libraries to dyld. With the Rust core as a static `libgv_ffi.a`, the canvas crashed at the first `sqlite3_open_v2`: the JIT had given the bundled SQLite an address range and never mapped its code there (Xcode 27.3). The cause inside Xcode is not known; keeping Rust and SQLite out of the JIT avoids it.
+
 ## Verifying the Swift Build
 
 Run from `swift-app/` — use `-target`, not `-scheme` (scheme + destination hits a platform-resolution bug):
