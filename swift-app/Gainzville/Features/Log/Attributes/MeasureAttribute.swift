@@ -339,8 +339,11 @@ struct MeasureAttribute<Pair: MeasurePair>: View {
 
     private func parse(_ raw: String) -> Double? {
         let trimmed = raw.trimmingCharacters(in: .whitespaces)
+        // The formatter reads "NaN" and "∞" as numbers; core would reject
+        // them, so they count as non-parseable.
         guard !trimmed.isEmpty,
-              let parsed = measureFormatter.number(from: trimmed)?.doubleValue else {
+              let parsed = measureFormatter.number(from: trimmed)?.doubleValue,
+              parsed.isFinite else {
             return nil
         }
         // Core rejects magnitudes beyond 2 decimal places, so round before

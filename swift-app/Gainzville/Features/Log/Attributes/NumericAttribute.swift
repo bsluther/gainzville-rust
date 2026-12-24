@@ -273,11 +273,14 @@ struct NumericAttribute: View {
     }
 
     /// Parse one range endpoint from its shadow string, clamped and rounded.
-    /// Empty or non-parseable → nil (an incomplete range never commits).
+    /// Empty or non-parseable → nil (an incomplete range never commits). The
+    /// formatter reads "NaN" and "∞" as numbers; core would reject them, so
+    /// they count as non-parseable too.
     private func parseEndpoint(_ raw: String) -> Double? {
         let trimmed = raw.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty,
-              let parsed = Self.formatter.number(from: trimmed)?.doubleValue else {
+              let parsed = Self.formatter.number(from: trimmed)?.doubleValue,
+              parsed.isFinite else {
             return nil
         }
         return clamp(parsed)
@@ -314,7 +317,7 @@ struct NumericAttribute: View {
 
     private func format(_ v: Double) -> String {
         if pair.config.integer {
-            return String(Int(v.rounded()))
+            return gvIntegerText(v)
         }
         return Self.formatter.string(from: v as NSNumber) ?? String(v)
     }
