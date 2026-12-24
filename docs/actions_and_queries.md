@@ -166,6 +166,13 @@ Rust's borrow checker releases its borrow of `tx`, and the same transaction is r
 `SqliteDeltaExecutor` to apply deltas and commit. `.db_err()` is core's `DbErr` extension trait,
 which boxes the sqlx error into `DomainError::Database` so the signature stays sqlx-free.
 
+**Mutators check that what an action names exists.** Because foreign keys are deferred, a
+violation surfaces at commit. There the database says only that some foreign key failed, which
+can't be told apart from a mutator that wrote an inconsistent set of deltas, so it is reported as
+`Database`. A mutator that checks the parent, owner or activity itself returns `Rejected(NotFound)`
+with a message that names what is missing, and a foreign-key failure at commit keeps meaning a
+bug. See "Reference checks" in `core/src/mutators.rs`.
+
 ---
 
 ## Read Path
