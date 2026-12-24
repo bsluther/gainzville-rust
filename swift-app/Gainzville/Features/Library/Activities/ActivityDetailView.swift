@@ -32,8 +32,7 @@ struct ActivityDetailView: View {
                 GvDetailSection(title: "Template") {
                     if let root = templateRoot {
                         VStack(alignment: .leading, spacing: GvSpacing.md) {
-                            EntryView(entry: root)
-                                .environment(\.entryContext, .template)
+                            TemplateCard(root: root)
                             // Toggle the template root between a single (scalar)
                             // entry and a sequence of child entries. Switching to
                             // scalar deletes any children.
@@ -83,6 +82,28 @@ struct ActivityDetailView: View {
         }
         .background(Color.gvBackground)
         .navigationTitle(activity.name)
+    }
+}
+
+// The template root's card, open when the screen appears. Cards mount
+// collapsed and `EntryExpansion` is how one is opened as it mounts, so the root
+// is marked in an expansion of this card's own, created before the card first
+// appears. The cards and menus inside mark and consume in the same one.
+private struct TemplateCard: View {
+    let root: Entry
+    @State private var expansion: EntryExpansion
+
+    init(root: Entry) {
+        self.root = root
+        let expansion = EntryExpansion()
+        expansion.mark(root.id)
+        _expansion = State(initialValue: expansion)
+    }
+
+    var body: some View {
+        EntryView(entry: root)
+            .environment(\.entryContext, .template)
+            .environment(expansion)
     }
 }
 
