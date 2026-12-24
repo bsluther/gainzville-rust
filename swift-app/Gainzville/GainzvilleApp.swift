@@ -35,15 +35,18 @@ struct GainzvilleApp: App {
         autocomplete = AutocompleteCoordinator()
     }
 
-    /// The app's client. In debug builds the `-previewData` launch argument
-    /// swaps in the preview fixture (a throwaway database with sample data, see
-    /// GvPreview.swift), so the app can be tried out without touching real data.
+    /// The app's client. The `-previewData` launch argument swaps in the preview
+    /// fixture (a throwaway database with sample data, see GvPreview.swift), so
+    /// the app can be tried out without touching real data.
+    ///
+    /// Honoured in every configuration, on purpose: a launch that asks for
+    /// sample data must never fall through to the real database. (It was
+    /// debug-only at first, and a build made with `CONFIGURATION=Debug` — which
+    /// sets the output folder but not the DEBUG flag — opened the real one.)
     private static func makeClient() -> GvClient {
-        #if DEBUG
         if CommandLine.arguments.contains("-previewData") {
             return GvPreview.client
         }
-        #endif
         return GvClient(core: try! makeCore())
     }
 

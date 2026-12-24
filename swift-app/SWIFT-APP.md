@@ -23,7 +23,7 @@ Views talk to Rust only through `Gainzville/GvKit/`. How an answer is produced (
 - **Any view:** end the preview with `.gvPreview()`. It injects the fixture client and the environment objects the app injects at its root.
 - **A log card:** `PreviewEntry(activity: "Strength Workout")` or `PreviewEntry(id: GvPreview.everyAttributeTypeId)` renders one fixture root through `EntryView`, expanded. This is the way to preview attribute editors, sets and children.
 - **A view that takes an `Activity`:** `PreviewActivity("Boulder") { ActivityDetailView(activity: $0) }`.
-- **The whole app on sample data:** launch a debug build with `-previewData` (add `-gv.isAuthenticated YES` to skip the login screen). The real database isn't opened.
+- **The whole app on sample data:** launch with `-previewData` (add `-gv.isAuthenticated YES` to skip the login screen). The real database isn't opened.
 - **A new case:** add an entry to `Seed.run()` in `GvPreview.swift`. A rejected seed write asserts in debug builds.
 
 The database runs in WAL mode, so `-wal` and `-shm` files sit beside `gainzville.sqlite`. A backup or export must use SQLite's backup API or `VACUUM INTO`, never a file copy.
