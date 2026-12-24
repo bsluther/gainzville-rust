@@ -3,17 +3,17 @@ import SwiftUI
 struct EditAttributesView: View {
     let entry: Entry
     let entryName: String
-    /// Whether the entry belongs to an activity. The "All entries" (activity
-    /// default) column is gated on this; it is not rendered until Phase 3, so
-    /// the flag is currently carried but unused.
+    /// Whether the entry belongs to an activity. Without one there is no
+    /// activity column (the activity's default; see "Columns" below).
     let hasActivity: Bool
     @Binding var isPresented: Bool
 
     /// All attributes owned by the entry's owner.
     @GvQuery private var attributes: [Attribute]
     @GvQuery private var entryJoin: EntryJoin?
-    /// The activity's template root, for the "All entries" column. Inactive if
-    /// the entry has no activity.
+    /// The activity's template root, for the activity column. Inactive if the
+    /// entry has no activity or is nested in a template, where that column
+    /// isn't shown.
     @GvQuery private var templateJoin: EntryJoin?
     @Environment(\.gvClient) private var gv
 
@@ -31,7 +31,31 @@ struct EditAttributesView: View {
         _isPresented = isPresented
         _attributes = GvQuery(.attributesOwned(by: entry.ownerId))
         _entryJoin = GvQuery(.entryJoin(entry.id))
-        _templateJoin = GvQuery(.activityTemplateJoin(entry.activityId))
+        _templateJoin = GvQuery(.activityTemplateJoin(entry.isNestedInTemplate ? nil : entry.activityId))
+    }
+
+    // Columns. There are two kinds: the entry column toggles an attribute on
+    // this entry, the activity column on its activity's template root. A log
+    // entry has the first as "This entry" and, if it has an activity, the
+    // second as "All entries". A template entry has one column, always headed
+    // "All entries", since what a template holds is what every entry logged
+    // from it gets:
+    //   - A template root is its activity's template root, so the two columns
+    //     would be the same checkboxes. It has the activity column.
+    //   - An entry nested in a template configures the template it sits in, so
+    //     it has the entry column (its own copy there). Its own activity's
+    //     default is edited from that activity, not from here.
+
+    private var showsEntryColumn: Bool {
+        !(hasActivity && entry.isTemplateRoot)
+    }
+
+    private var entryColumnTitle: String {
+        entry.isNestedInTemplate ? "All entries" : "This entry"
+    }
+
+    private var showsActivityColumn: Bool {
+        hasActivity && !entry.isNestedInTemplate
     }
 
     private var attachedIds: Set<String> {
@@ -128,7 +152,8 @@ struct EditAttributesView: View {
         if !hasSnapshot {
             // Group order (frozen at open): attributes on this entry first, then
             // attributes on the activity (template), then the rest — each group
-            // alphabetical.
+            // alphabetical. Without the activity column the activity group is
+            // empty.
             let onEntry = all.filter { attachedIds.contains($0.id) }.sorted(by: byName)
             let onActivity = all
                 .filter { !attachedIds.contains($0.id) && activityAttachedIds.contains($0.id) }
@@ -154,12 +179,15 @@ struct EditAttributesView: View {
                 .foregroundStyle(Color.gvTextSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 0) {
-                Text("This entry")
-                    .font(.gvCaption)
-                    .foregroundStyle(Color.gvTextSecondary)
-                    .multilineTextAlignment(.center)
-                    .frame(width: 44)
-                if hasActivity {
+                if showsEntryColumn {
+                    Text(entryColumnTitle)
+                        .font(.gvCaption)
+                        .foregroundStyle(Color.gvTextSecondary)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .frame(width: 44)
+                }
+                if showsActivityColumn {
                     Text("All entries")
                         .font(.gvCaption)
                         .foregroundStyle(Color.gvTextSecondary)
@@ -180,11 +208,13 @@ struct EditAttributesView: View {
                 .foregroundStyle(Color.gvTextPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 0) {
-                GvCheckbox(checked: attachedIds.contains(attr.id)) {
-                    toggle(attr.id, on: entry.id, attached: attachedIds.contains(attr.id))
+                if showsEntryColumn {
+                    GvCheckbox(checked: attachedIds.contains(attr.id)) {
+                        toggle(attr.id, on: entry.id, attached: attachedIds.contains(attr.id))
+                    }
+                    .frame(width: 44)
                 }
-                .frame(width: 44)
-                if hasActivity {
+                if showsActivityColumn {
                     // Under materialization this affects future instances only,
                     // not existing log entries.
                     GvCheckbox(checked: activityAttachedIds.contains(attr.id)) {
@@ -224,9 +254,40 @@ struct EditAttributesView: View {
     #endif
 }
 
-#Preview {
+private extension Entry {
+    /// An activity's template root.
+    var isTemplateRoot: Bool { isTemplate && position == nil }
+    /// An entry inside a template, below its root.
+    var isNestedInTemplate: Bool { isTemplate && position != nil }
+}
+
+#Preview("Log entry") {
     NavigationStack {
-        PreviewEntryJoin(GvPreview.boulderId) { join in
+        PreviewEditAttributes(entryId: GvPreview.boulderId)
+    }
+    .gvPreview()
+}
+
+#Preview("Activity template") {
+    NavigationStack {
+        PreviewActivity("Boulder") { PreviewTemplateEditAttributes(activity: $0, firstChild: false) }
+    }
+    .gvPreview()
+}
+
+#Preview("Entry nested in a template") {
+    NavigationStack {
+        PreviewActivity("Strength Workout") { PreviewTemplateEditAttributes(activity: $0, firstChild: true) }
+    }
+    .gvPreview()
+}
+
+// This view as an entry's menu opens it.
+private struct PreviewEditAttributes: View {
+    let entryId: String
+
+    var body: some View {
+        PreviewEntryJoin(entryId) { join in
             EditAttributesView(
                 entry: join.entry,
                 entryName: join.displayName,
@@ -235,5 +296,48 @@ struct EditAttributesView: View {
             )
         }
     }
-    .gvPreview()
+}
+
+// For an activity's template root, or for the first card nested in it.
+private struct PreviewTemplateEditAttributes: View {
+    let firstChild: Bool
+    @GvQuery private var root: Entry?
+
+    init(activity: Activity, firstChild: Bool) {
+        self.firstChild = firstChild
+        _root = GvQuery(.activityTemplateRoot(activity.id))
+    }
+
+    var body: some View {
+        if let root {
+            if firstChild {
+                PreviewFirstChildEditAttributes(parent: root)
+            } else {
+                PreviewEditAttributes(entryId: root.id)
+            }
+        }
+    }
+}
+
+private struct PreviewFirstChildEditAttributes: View {
+    @GvQuery private var slots: [ChildSlot]
+
+    init(parent: Entry) {
+        _slots = GvQuery(.childSlots(of: parent.id))
+    }
+
+    var body: some View {
+        let children = slots.compactMap { slot -> Entry? in
+            if case .entry(let child) = slot { child } else { nil }
+        }
+        if let child = children.first {
+            if child.displayAsSets {
+                // A sets card's menu edits its selected member, not the
+                // anonymous sequence.
+                PreviewFirstChildEditAttributes(parent: child)
+            } else {
+                PreviewEditAttributes(entryId: child.id)
+            }
+        }
+    }
 }
