@@ -255,9 +255,11 @@ extension GvClient {
 
     // MARK: Library
 
+    /// Create an activity with an empty template. The caller mints `id`
+    /// (lowercase, as core emits ids) so it can recognise the new activity when
+    /// it arrives on `.allActivities`.
     @discardableResult
-    func createActivity(name: String, description: String?) -> Bool {
-        let activityId = UUID().uuidString
+    func createActivity(id activityId: String, name: String, description: String?) -> Bool {
         let activity = Activity(
             id: activityId,
             ownerId: SYSTEM_ACTOR_ID,
