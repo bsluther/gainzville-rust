@@ -13,6 +13,10 @@ pub enum Expr {
 
 // We want it to be obvious that a SlotId is different than an entity (Entry, Activity, etc.) ID,
 // so we use a newtype.
+/// A SlotId identifies a slot (aka column) in a tuple or relation (set of tuples). Some uses:
+/// - Defining a slot. `Source::Entries(slot_id)`, `GroupByDef.slot_id`, or `AggregateDef.slot_id`.
+/// - Reading a slot inside an expression. `Expr::SlotRef(SlotId)`.
+/// - Binding a slot to a chart role. `BarSpec.x`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SlotId(pub Uuid);
 

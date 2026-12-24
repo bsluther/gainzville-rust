@@ -1,6 +1,19 @@
 use uuid::Uuid;
 
-use crate::models::entry::{Entry, Temporal};
+use crate::models::{
+    activity::{Activity, ActivityName},
+    entry::{Entry, Temporal},
+};
+
+pub fn activity(name: &str) -> Activity {
+    Activity {
+        id: Uuid::new_v4(),
+        owner_id: Uuid::new_v4(),
+        source_activity_id: None,
+        name: ActivityName::parse(name.to_owned()).expect("fixture activity name is valid"),
+        description: None,
+    }
+}
 
 pub fn entry(act_id: Option<Uuid>) -> Entry {
     Entry {

@@ -25,8 +25,12 @@ pub enum EvalError {
     UnknownSlot { slot_id: SlotId },
     #[error("Unknown entry: entry with ID '{entry_id:?}' does not exist in the source data.")]
     UnknownEntry { entry_id: Uuid },
+    #[error("Unknown activity: activity with ID '{activity_id:?}' does not exist in the catalog.")]
+    UnknownActivity { activity_id: Uuid },
     #[error("Type mismatch: expected {expected:?}, found {found:?}.")]
     TypeMismatch { expected: TyKind, found: TyKind },
+    #[error("Cannot use a value of type {found:?} as an axis label.")]
+    UnsupportedAxisLabel { found: TyKind },
     #[error("Incomplete segment: a segment needs a group_by or at least one aggregation.")]
     IncompleteSegment,
 }
