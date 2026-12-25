@@ -2,6 +2,14 @@
 
 This document covers the Rust build steps and Xcode project configuration needed to consume `gv-ffi` from a Swift iOS/macOS app. All steps assume macOS with Xcode installed.
 
+> **Build sections superseded (2026-12-24).** "Building the library" and "Xcode project setup" below
+> describe the original static-library setup (`libgv_ffi.a`, linked but not embedded). The core now
+> ships as a dynamic framework built by `scripts/regen-bindings.sh` and
+> `scripts/rebuild-xcframework.sh`, and the Xcode project is already configured. See
+> `swift-app/SWIFT-APP.md` for the build and
+> `docs/swift-architecture/rust-core-dynamic-framework.md` for why it changed. The sections are
+> kept as a record of how the project was first wired up.
+
 ---
 
 ## Prerequisites

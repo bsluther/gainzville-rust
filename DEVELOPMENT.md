@@ -113,6 +113,11 @@ the C headers, copies them into `swift-app/`, then compiles the release
 libraries for each Apple target and assembles the XCFramework.
 `rebuild-xcframework.sh` skips binding regeneration.
 
+The core ships as a dynamic framework (`GvFfi.framework`), which each app target
+embeds; `scripts/assemble-xcframework.sh` does the packaging. It was a static
+library until 2026-12-24. Why it changed:
+[`docs/swift-architecture/rust-core-dynamic-framework.md`](./docs/swift-architecture/rust-core-dynamic-framework.md).
+
 > **When in doubt, use `regen-bindings.sh`.** UniFFI embeds interface checksums
 > in both the Swift bindings and the compiled library; a mismatch causes a fatal
 > crash at launch. `rebuild-xcframework.sh` is only safe when the change is

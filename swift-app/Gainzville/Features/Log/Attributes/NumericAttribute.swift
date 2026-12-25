@@ -86,10 +86,11 @@ struct NumericAttribute: View {
                         debounceTask?.cancel()
                         debounceTask = nil
                     } else if !flushNow(isBlur: true) {
-                        // Nothing committed: abandon any in-flight range entry
-                        // and resync. (When a commit was dispatched, its
-                        // refresh resyncs instead — resyncing here would flash
-                        // the stale stored value until the write lands.)
+                        // Nothing committed (nothing to write, or the write
+                        // failed): abandon any in-flight range entry and
+                        // resync. (When a write committed, its refresh resyncs
+                        // instead — resyncing here would flash the stale
+                        // stored value until the refresh lands.)
                         modeOverride = nil
                         syncEditState()
                     }
@@ -218,10 +219,15 @@ struct NumericAttribute: View {
         }
     }
 
-    /// Commit the pending write, if any. Returns true when a write was
-    /// dispatched — the blur handler skips its abandon-resync then, since the
-    /// write's refresh will resync the shadow (and clear the mode override)
-    /// once it lands; resyncing eagerly would flash the stale stored value.
+    /// Commit the pending write, if any. Returns true when a write committed —
+    /// the blur handler skips its abandon-resync then, since the write's
+    /// refresh will resync the shadow (and clear the mode override) once it
+    /// lands; resyncing eagerly would flash the stale stored value.
+    ///
+    /// False covers both "nothing to commit" and "the write failed" (GvKit
+    /// has already reported it). Either way nothing was saved, so on blur the
+    /// field goes back to the stored value. The debounce ignores the result:
+    /// the user is still typing, and their text stays.
     @discardableResult
     private func flushNow(isBlur: Bool) -> Bool {
         debounceTask?.cancel()
@@ -230,15 +236,13 @@ struct NumericAttribute: View {
         case nil:
             return false
         case .clear:
-            gv?.clearAttributeValue(entryId: entry.id, attributeId: pair.attrId)
-            return true
+            return gv?.clearAttributeValue(entryId: entry.id, attributeId: pair.attrId) ?? false
         case .set(let value):
-            gv?.updateAttributeValue(
+            return gv?.updateAttributeValue(
                 entryId: entry.id,
                 attributeId: pair.attrId,
                 value: .numeric(value)
-            )
-            return true
+            ) ?? false
         }
     }
 
@@ -269,11 +273,14 @@ struct NumericAttribute: View {
     }
 
     /// Parse one range endpoint from its shadow string, clamped and rounded.
-    /// Empty or non-parseable → nil (an incomplete range never commits).
+    /// Empty or non-parseable → nil (an incomplete range never commits). The
+    /// formatter reads "NaN" and "∞" as numbers; core would reject them, so
+    /// they count as non-parseable too.
     private func parseEndpoint(_ raw: String) -> Double? {
         let trimmed = raw.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty,
-              let parsed = Self.formatter.number(from: trimmed)?.doubleValue else {
+              let parsed = Self.formatter.number(from: trimmed)?.doubleValue,
+              parsed.isFinite else {
             return nil
         }
         return clamp(parsed)
@@ -310,8 +317,17 @@ struct NumericAttribute: View {
 
     private func format(_ v: Double) -> String {
         if pair.config.integer {
-            return String(Int(v.rounded()))
+            return gvIntegerText(v)
         }
         return Self.formatter.string(from: v as NSNumber) ?? String(v)
     }
+}
+
+#Preview {
+    PreviewEntryRows(GvPreview.everyAttributeTypeId, GvPreview.rangesAndEmptiesId) { join in
+        ForEach(join.attributes) { pair in
+            if case .numeric(let p) = pair { NumericAttribute(entry: join.entry, pair: p) }
+        }
+    }
+    .gvPreview()
 }

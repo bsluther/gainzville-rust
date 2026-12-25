@@ -4,7 +4,11 @@ version = "0.1.0"
 edition = "2024"
 
 [lib]
-crate-type = ["cdylib", "staticlib"]
+# A dynamic library only. It is what uniffi-bindgen reads and what ships in the
+# Swift app, wrapped as GvFfi.framework by scripts/assemble-xcframework.sh. A
+# "staticlib" was built and shipped until 2026-12; for why it was dropped see
+# docs/swift-architecture/rust-core-dynamic-framework.md.
+crate-type = ["cdylib"]
 
 [dependencies]
 gv-core      = { path = "../core" }

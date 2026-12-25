@@ -199,12 +199,19 @@ struct TemporalAttribute: View {
         }
     }
 
+    /// Runs when the row collapses, which ends the editing session. A write
+    /// that fails then (GvKit has already reported it) puts the stored times
+    /// back, so the row doesn't reopen on values that were never saved. A
+    /// failed debounce write leaves the picks alone: the row is still open and
+    /// the user can correct them.
     private func flushNow() {
         debounceTask?.cancel()
         debounceTask = nil
         let newTemporal = buildTemporal()
         guard newTemporal != entry.temporal else { return }
-        gv?.updateEntryTemporal(entry: entry, temporal: newTemporal)
+        if gv?.updateEntryTemporal(entry: entry, temporal: newTemporal) != true {
+            syncEditState()
+        }
     }
 }
 
@@ -242,7 +249,11 @@ struct DurationAttribute: View {
             // only a genuine user edit differs from what's already shown.
             guard newValue != displayDurationMs(of: entry.temporal) else { return }
             let newTemporal: Temporal = newValue.map { .duration(duration: $0) } ?? .none
-            gv?.updateEntryTemporal(entry: entry, temporal: newTemporal)
+            // This row commits each pick directly, so a failed write (GvKit
+            // has already reported it) goes straight back to what's stored.
+            if gv?.updateEntryTemporal(entry: entry, temporal: newTemporal) != true {
+                editDurationMs = displayDurationMs(of: entry.temporal)
+            }
         }
     }
 }
@@ -736,4 +747,12 @@ private func formatRange(startMs: Int64, endMs: Int64, durationMs: Int64) -> Str
     } else {
         return "\(formatDate(from: start)) – \(formatDate(from: end))"
     }
+}
+
+// Start only, start and duration, start and end.
+#Preview {
+    PreviewEntryRows(GvPreview.pullUpId, GvPreview.boulderId, GvPreview.everyAttributeTypeId) { join in
+        TemporalAttribute(entry: join.entry)
+    }
+    .gvPreview()
 }

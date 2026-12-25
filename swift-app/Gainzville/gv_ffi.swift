@@ -5449,11 +5449,31 @@ public func FfiConverterTypeEntryChange_lower(_ value: EntryChange) -> RustBuffe
 
 
 
+/**
+ * Why a call failed, split the way `DomainError` splits it: by who is at fault. Swift needs the
+ * split to tell "your change was refused" from "something is broken". Each case carries the
+ * error's message. `RejectReason` is not mirrored case by case: no caller branches on a reason
+ * yet, and a case can be added when one does.
+ */
 public enum FfiError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
 
     
     
-    case Generic(String
+    /**
+     * The action was correctly refused (validation, a missing reference, a state guard). Expected:
+     * nothing changed and the app is fine.
+     */
+    case Rejected(String
+    )
+    /**
+     * The database or its machinery failed. Not a verdict on the action.
+     */
+    case Database(String
+    )
+    /**
+     * Stored state was found already broken. A bug.
+     */
+    case InvariantViolation(String
     )
 
     
@@ -5484,7 +5504,13 @@ public struct FfiConverterTypeFfiError: FfiConverterRustBuffer {
         
 
         
-        case 1: return .Generic(
+        case 1: return .Rejected(
+            try FfiConverterString.read(from: &buf)
+            )
+        case 2: return .Database(
+            try FfiConverterString.read(from: &buf)
+            )
+        case 3: return .InvariantViolation(
             try FfiConverterString.read(from: &buf)
             )
 
@@ -5499,8 +5525,18 @@ public struct FfiConverterTypeFfiError: FfiConverterRustBuffer {
 
         
         
-        case let .Generic(v1):
+        case let .Rejected(v1):
             writeInt(&buf, Int32(1))
+            FfiConverterString.write(v1, into: &buf)
+            
+        
+        case let .Database(v1):
+            writeInt(&buf, Int32(2))
+            FfiConverterString.write(v1, into: &buf)
+            
+        
+        case let .InvariantViolation(v1):
+            writeInt(&buf, Int32(3))
             FfiConverterString.write(v1, into: &buf)
             
         }

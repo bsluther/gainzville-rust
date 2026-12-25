@@ -22,7 +22,7 @@ All commands run from `swift-app/`.
      let it default to `swift-app/build/`.
    - Without `ARCHS=arm64 ONLY_ACTIVE_ARCH=YES` the build defaulted to **x86_64** and
      failed at link with `found architecture 'arm64', required architecture 'x86_64'`
-     against `libgv_ffi.a`. The FFI xcframework has an `ios-arm64-simulator` slice;
+     against the Rust library. The FFI xcframework has an `ios-arm64-simulator` slice;
      forcing arm64 (we're on Apple Silicon) makes them match.
 
 2. **Pick a simulator whose iOS ≥ the app's deployment target.**
@@ -45,6 +45,11 @@ All commands run from `swift-app/`.
    Then read `/tmp/shot.png` to inspect the result.
 
 ## The "replica scaffold" technique
+
+> **Update:** the app no longer has to launch with an empty log. `xcrun simctl launch booted
+> com.gainzville.Gainzville -previewData -gv.isAuthenticated YES` starts it on the preview
+> fixture (see "Previews and Sample Data" in SWIFT-APP.md), and a scaffold can show a real
+> card with `PreviewEntry(id: GvPreview.everyAttributeTypeId).gvPreview()`.
 
 The component under test (a picker-sheet action bar) is reached only after several
 taps: create entry → expand → expand Time → tap the Duration pill. `simctl` has **no

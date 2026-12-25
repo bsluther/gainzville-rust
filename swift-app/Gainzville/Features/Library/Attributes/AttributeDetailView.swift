@@ -114,7 +114,7 @@ private struct NumericConfigEditor: View {
 
     private func format(_ v: Double?) -> String {
         guard let v else { return "—" }
-        return config.integer ? String(Int(v.rounded())) : String(v)
+        return config.integer ? gvIntegerText(v) : String(v)
     }
 }
 
@@ -155,7 +155,8 @@ private struct NumericDefaultField: View {
             if config.default != nil { onCommit(nil) }
             return
         }
-        guard var v = Double(trimmed) else {
+        // `Double("inf")` and `Double("nan")` succeed; core would reject them.
+        guard var v = Double(trimmed), v.isFinite else {
             text = format(config.default)  // unparseable — revert
             return
         }
@@ -174,7 +175,7 @@ private struct NumericDefaultField: View {
 
     private func format(_ v: Double?) -> String {
         guard let v else { return "" }
-        return config.integer ? String(Int(v.rounded())) : String(v)
+        return config.integer ? gvIntegerText(v) : String(v)
     }
 }
 
@@ -425,4 +426,46 @@ private extension AttributeConfig {
         case .text:        return "Text"
         }
     }
+}
+
+#Preview("Numeric") {
+    NavigationStack {
+        PreviewAttribute("Reps") { AttributeDetailView(attribute: $0) }
+    }
+    .gvPreview()
+}
+
+#Preview("Select") {
+    NavigationStack {
+        PreviewAttribute("V Grade") { AttributeDetailView(attribute: $0) }
+    }
+    .gvPreview()
+}
+
+#Preview("Multiselect") {
+    NavigationStack {
+        PreviewAttribute("Climb Tag") { AttributeDetailView(attribute: $0) }
+    }
+    .gvPreview()
+}
+
+#Preview("Mass") {
+    NavigationStack {
+        PreviewAttribute("Load") { AttributeDetailView(attribute: $0) }
+    }
+    .gvPreview()
+}
+
+#Preview("Length") {
+    NavigationStack {
+        PreviewAttribute("Distance") { AttributeDetailView(attribute: $0) }
+    }
+    .gvPreview()
+}
+
+#Preview("Text") {
+    NavigationStack {
+        PreviewAttribute("Location") { AttributeDetailView(attribute: $0) }
+    }
+    .gvPreview()
 }

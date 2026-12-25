@@ -302,3 +302,12 @@ private struct SelectOptionRow: View {
         .buttonStyle(.plain)
     }
 }
+
+#Preview {
+    PreviewEntryRows(GvPreview.boulderId, GvPreview.everyAttributeTypeId, GvPreview.rangesAndEmptiesId) { join in
+        ForEach(join.attributes) { pair in
+            if case .select(let p) = pair { SelectAttribute(entry: join.entry, pair: p) }
+        }
+    }
+    .gvPreview()
+}

@@ -295,6 +295,28 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
 
+    /// Swift tells a refused write from a failure by the error's case, so a refusal must arrive
+    /// as `Rejected`.
+    #[test]
+    fn a_refused_write_is_reported_as_rejected() {
+        let path = std::env::temp_dir().join(format!("gv-ffi-reject-{}.sqlite", Uuid::new_v4()));
+        let core = GainzvilleCore::new(
+            format!("sqlite://{}?mode=rwc", path.display()),
+            DEFAULT_USER_ID,
+        )
+        .unwrap();
+        // A value for an entry that doesn't exist: refused by the mutator.
+        let action = gv_core::actions::UpdateAttributeValue {
+            actor_id: DEFAULT_USER_ID,
+            entry_id: Uuid::new_v4(),
+            attribute_id: Uuid::new_v4(),
+            value: None,
+        };
+        let err = core.run_action(action.into()).unwrap_err();
+        assert!(matches!(err, FfiError::Rejected(_)), "got {err:?}");
+        let _ = std::fs::remove_file(&path);
+    }
+
     /// The exported surface end to end, as Swift drives it: register the listener, subscribe
     /// (first value synchronously), write, receive one batch, release the handle.
     #[test]

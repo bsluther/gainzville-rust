@@ -7,6 +7,14 @@
 //! continues past it rather than halting. `sql_err` classifies those and lifts
 //! them to `Rejected`; everything else falls back to core's `db_err`
 //! (`Database`, with the boundary warning).
+//!
+//! This only sees a violation the database reports at the write itself. Both
+//! backends defer foreign keys to commit (`run_action`): all of them on SQLite,
+//! `entries.parent_id` on Postgres. A deferred violation surfaces at commit,
+//! which doesn't say which write caused it, and is reported as `Database`. So
+//! the mutators check that what an action names exists (see "Reference checks"
+//! in `core/src/mutators.rs`), and this mapping is the backstop for the
+//! constraints that are checked immediately.
 
 use gv_core::error::{DbErr, DomainError, RejectReason, Result};
 use sqlx::error::{DatabaseError, ErrorKind};

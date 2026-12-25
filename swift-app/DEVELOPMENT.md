@@ -35,23 +35,9 @@ In Swift 5 mode, the same situation produces a warning (or nothing), so the buil
 
 ---
 
-## macOS-only link dependency: SystemConfiguration.framework
-
-The macOS target requires an extra framework that iOS does not:
-
-```
-OTHER_LDFLAGS = "-framework SystemConfiguration"
-```
-
-**Why:** The `whoami` crate (pulled in transitively by `gv_client`) calls `SCDynamicStoreCopyComputerName` to get the device/computer name on macOS. This symbol lives in `SystemConfiguration.framework`. On iOS, `whoami` uses different platform APIs and the framework isn't needed.
-
-This is set in the macOS target's build settings in `project.pbxproj` (both Debug and Release configurations). If you see a linker error about `_SCDynamicStoreCopyComputerName` after a clean build, this is why.
-
----
-
 ## GvFfi.xcframework
 
-The XCFramework bundles three static library slices:
+The Rust core reaches the app as a dynamic framework, `GvFfi.framework`. The XCFramework holds one per platform:
 
 | Slice | Rust target(s) | Use |
 |-------|----------------|-----|
@@ -61,10 +47,19 @@ The XCFramework bundles three static library slices:
 
 The `macos-arm64_x86_64` slice is a fat binary created with `lipo -create`. Intel Mac support (`x86_64-apple-darwin`) is included so the framework works on Intel Macs and Rosetta environments.
 
+Both app targets link the framework and copy it into the app bundle in an "Embed Frameworks" build phase, where Xcode signs it. The app finds it at launch through `LD_RUNPATH_SEARCH_PATHS` (`@executable_path/Frameworks` on iOS, `@executable_path/../Frameworks` on macOS). If the app starts and dies with a `dyld` "Library not loaded: @rpath/GvFfi.framework/…" error, the framework was linked but not embedded.
+
+It was a static library (`libgv_ffi.a`) until 2026-12-24. The reason for the change, an Xcode Previews crash, is recorded in [`docs/swift-architecture/rust-core-dynamic-framework.md`](../docs/swift-architecture/rust-core-dynamic-framework.md).
+
 **Rebuild scripts** (run from workspace root):
 
 - `scripts/regen-bindings.sh` — use when the FFI API changed (new query types, new actions, type changes). Regenerates `gv_ffi.swift` + headers from the compiled dylib metadata, then rebuilds the XCFramework. **Required** when `#[uniffi::export]` signatures, `FfiAction`, or `types.rs` change — UniFFI embeds interface checksums in both the Swift bindings and the compiled library; a mismatch causes a fatal crash at launch.
 - `scripts/rebuild-xcframework.sh` — use for internal Rust changes only (no FFI surface changes). Skips binding regeneration.
+- `scripts/assemble-xcframework.sh` — the packaging step both of the above end with: wraps the release dylibs as frameworks and builds the XCFramework. Run it alone to repackage without recompiling.
+
+### System frameworks the core needs
+
+The `whoami` crate (pulled in transitively by `gv_client`) calls `SCDynamicStoreCopyComputerName` on macOS, from `SystemConfiguration.framework`. The dylib records that dependency itself, so the app targets need no linker flag for it. (While the core was a static library, the macOS target carried `OTHER_LDFLAGS = "-framework SystemConfiguration"`; that was removed with the switch.)
 
 ---
 

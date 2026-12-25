@@ -23,6 +23,23 @@ extension Color {
     static var gvAppBackground: Color { .gvBackground }
 }
 
+// MARK: - Appearance
+
+extension View {
+    /// GV is dark-only for now: every color above has one value, the dark one.
+    /// System-styled pieces (navigation titles, unstyled text, sheets, tab bars)
+    /// follow the device instead, so on a light-mode device they came out as
+    /// black text and white surfaces over the dark background. This pins them
+    /// to dark as well.
+    ///
+    /// Applied in two places, the app root (GainzvilleApp) and `.gvPreview()`,
+    /// because a `#Preview` doesn't go through the app root. A light theme
+    /// starts by giving the color sets light values and removing this.
+    func gvAppearance() -> some View {
+        preferredColorScheme(.dark)
+    }
+}
+
 // MARK: - Action tokens
 
 extension Color {

@@ -72,4 +72,5 @@ enum LibraryTab: String, CaseIterable, Identifiable {
     NavigationStack {
         LibraryView()
     }
+    .gvPreview()
 }

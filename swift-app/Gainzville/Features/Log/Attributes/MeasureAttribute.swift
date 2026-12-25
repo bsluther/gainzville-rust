@@ -1,19 +1,29 @@
 import SwiftUI
 
-// Editor for length/distance attributes. A clone of `MassAttribute`: a value is
-// a single measurement in a single unit, the pill renders in `displayUnit` (the
-// stored value's unit, else the attribute's default), and empty fields render
-// as empty placeholders, not "0".
+// Editor for measure attributes: mass and length today. A value is a single
+// measurement in a single unit; the pill renders in `displayUnit` (the stored
+// value's unit, else the attribute's default). Empty fields render as empty
+// placeholders, not "0", per the user-facing spec.
+//
+// One editor serves every measure. What differs between them (the units, their
+// labels, and how the generated value type is taken apart and put together) is
+// stated once per measure at the bottom of this file. To add a measure, add a
+// section there and a case in `AttributesSection` (EntryView.swift).
 //
 // Unit switching: the bar's Units menu re-expresses the current value via
-// core's conversion (`LengthValue::converted_to` over FFI). Range editing: the
-// pill switches between one exact input and a min–max pair via the action bar's
-// Range toggle; both endpoints share the value's unit. See `MassAttribute` for
-// the full rationale on the shadow-state / debounce / override machinery —
-// this file is intentionally identical except for the measure type.
-struct LengthAttribute: View {
+// core's conversion (see docs/attributes-design.md "Unit selection /
+// conversion for measures").
+//
+// Range editing: the pill switches between one exact input and a min–max pair
+// via the action bar's Range toggle. Both endpoints share the value's unit.
+// Mode is derived from the stored value with a local override covering the gap
+// between toggling and the first commit.
+struct MeasureAttribute<Pair: MeasurePair>: View {
+    typealias Value = Pair.Value
+    typealias Unit = Pair.Value.Unit
+
     let entry: Entry
-    let pair: LengthAttributePair
+    let pair: Pair
     @Environment(\.gvClient) private var gv
 
     @State private var minValue: String = ""
@@ -25,7 +35,7 @@ struct LengthAttribute: View {
     // lives on the value, so an empty field has nowhere durable to put the
     // choice). The next committed value adopts it; abandoning the edit session
     // drops it back to the stored/default unit. nil = follow stored.
-    @State private var unitOverride: LengthUnit?
+    @State private var unitOverride: Unit?
     @State private var debounceTask: Task<Void, Never>?
     @FocusState private var focusedField: RangeEndpoint?
     // Set by Remove so the focus-loss handler skips flushNow() — flushing
@@ -37,24 +47,24 @@ struct LengthAttribute: View {
     private var focusToken: String { "\(entry.id)/\(pair.attrId)" }
 
     private var storedIsRange: Bool {
-        if case .range = pair.value { return true }
+        if case .range = pair.value?.magnitudes { return true }
         return false
     }
 
     private var isRangeMode: Bool { modeOverride ?? storedIsRange }
 
-    /// Mirrors `LengthAttributePair::display_unit()` from core — the value's
-    /// unit, else the config default — with the session's
+    /// Mirrors `MassAttributePair::display_unit()` (and its length twin) from
+    /// core — the value's unit, else the config default — with the session's
     /// picked-but-uncommitted unit layered on top.
-    private var displayUnit: LengthUnit {
-        unitOverride ?? pair.value?.unit ?? pair.config.defaultUnit
+    private var displayUnit: Unit {
+        unitOverride ?? pair.value?.unit ?? pair.defaultUnit
     }
 
     // The bar actions for this attribute, defined once and rendered identically
     // by both surfaces (iOS keyboard bar via AttributeBarPublisher, macOS popover).
     private var barActions: [AttributeBarAction] {
         .measure(
-            units: LengthUnit.pickerCases.map { unit in
+            units: Unit.pickerCases.map { unit in
                 UnitOption(
                     label: unit.menuLabel,
                     isSelected: unit == displayUnit,
@@ -72,7 +82,7 @@ struct LengthAttribute: View {
 
     var body: some View {
         AttributeRow(label: pair.name) {
-            lengthField
+            field
         }
         .onAppear {
             syncEditState()
@@ -101,10 +111,11 @@ struct LengthAttribute: View {
                     debounceTask?.cancel()
                     debounceTask = nil
                 } else if !flushNow(isBlur: true) {
-                    // Nothing committed: abandon any in-flight range entry and
-                    // resync. (When a commit was dispatched, its refresh
-                    // resyncs instead — resyncing here would flash the stale
-                    // stored value until the write lands.)
+                    // Nothing committed (nothing to write, or the write
+                    // failed): abandon any in-flight range entry and resync.
+                    // (When a write committed, its refresh resyncs instead —
+                    // resyncing here would flash the stale stored value until
+                    // the refresh lands.)
                     modeOverride = nil
                     unitOverride = nil
                     syncEditState()
@@ -114,12 +125,12 @@ struct LengthAttribute: View {
     }
 
     @ViewBuilder
-    private var lengthField: some View {
+    private var field: some View {
         HStack(spacing: GvSpacing.sm) {
             RangePill(isRange: isRangeMode) {
-                endpointField(.min)
+                endpointField($minValue, .min)
             } maxInput: {
-                endpointField(.max)
+                endpointField($maxValue, .max)
             }
             Text(displayUnit.shortLabel)
                 .font(.attrLabel)
@@ -162,8 +173,8 @@ struct LengthAttribute: View {
         #endif
     }
 
-    private func endpointField(_ endpoint: RangeEndpoint) -> some View {
-        TextField("", text: binding(endpoint))
+    private func endpointField(_ text: Binding<String>, _ endpoint: RangeEndpoint) -> some View {
+        TextField("", text: text)
             .textFieldStyle(.plain)
             #if os(iOS)
             .keyboardType(.decimalPad)
@@ -178,15 +189,6 @@ struct LengthAttribute: View {
             }
     }
 
-    private func binding(_ endpoint: RangeEndpoint) -> Binding<String> {
-        Binding(
-            get: { endpoint == .min ? minValue : maxValue },
-            set: {
-                if endpoint == .min { minValue = $0 } else { maxValue = $0 }
-            }
-        )
-    }
-
     // MARK: - Range toggle
 
     private func toggleRange() {
@@ -197,14 +199,10 @@ struct LengthAttribute: View {
             // Collapse to min: the live min field where it parses, else the
             // stored range min. Nothing to write when the range was never
             // committed.
-            if case .range(let unit, let lo, _) = pair.value {
-                let collapsed = LengthMeasurement(unit: unit, value: parse(minValue) ?? lo)
-                minValue = format(collapsed.value)
-                gv?.updateAttributeValue(
-                    entryId: entry.id,
-                    attributeId: pair.attrId,
-                    value: .length(.exact(collapsed))
-                )
+            if let stored = pair.value, case .range(let lo, _) = stored.magnitudes {
+                let collapsed = parse(minValue) ?? lo
+                minValue = format(collapsed)
+                write(Value(unit: stored.unit, magnitudes: .exact(collapsed)))
             }
             maxValue = ""
             if focusedField == .max { focusedField = .min }
@@ -224,13 +222,13 @@ struct LengthAttribute: View {
 
     /// Switch the editor (and any current value) to `unit`. The value being
     /// re-united is whatever the user sees: a parseable pending edit when one
-    /// exists, else the stored value. Conversion happens in core
-    /// (`LengthValue::converted_to` via FFI), rounded to the 2-decimal cap.
-    private func selectUnit(_ unit: LengthUnit) {
+    /// exists, else the stored value. Conversion happens in core (the value
+    /// type's `converted_to` via FFI), rounded to the 2-decimal cap.
+    private func selectUnit(_ unit: Unit) {
         guard unit != displayUnit else { return }
         debounceTask?.cancel()
         debounceTask = nil
-        let current: LengthValue?
+        let current: Value?
         switch pendingCommit(isBlur: true) {
         case .set(let value): current = value
         // An emptied field has nothing to convert; the clear itself still
@@ -245,32 +243,25 @@ struct LengthAttribute: View {
         // skips the write's refresh sync while a field is focused. The
         // debounce these writes schedule is benign: when it fires, the
         // dispatch below has already made it a no-op (or an identical write).
-        switch converted {
-        case .exact(let m):
-            minValue = format(m.value)
-            maxValue = ""
-        case .range(_, let lo, let hi):
-            minValue = format(lo)
-            maxValue = format(hi)
-        }
-        gv?.updateAttributeValue(
-            entryId: entry.id,
-            attributeId: pair.attrId,
-            value: .length(converted)
-        )
+        show(converted.magnitudes)
+        write(converted)
     }
 
     // MARK: - Sync cache → shadow
 
     private func syncEditState() {
-        switch pair.value {
+        show(pair.value?.magnitudes)
+    }
+
+    private func show(_ magnitudes: MeasureMagnitudes?) {
+        switch magnitudes {
         case nil:
             minValue = ""
             maxValue = ""
-        case .exact(let m):
-            minValue = format(m.value)
+        case .exact(let value):
+            minValue = format(value)
             maxValue = ""
-        case .range(_, let lo, let hi):
+        case .range(let lo, let hi):
             minValue = format(lo)
             maxValue = format(hi)
         }
@@ -289,10 +280,15 @@ struct LengthAttribute: View {
         }
     }
 
-    /// Commit the pending write, if any. Returns true when a write was
-    /// dispatched — the blur handler skips its abandon-resync then, since the
-    /// write's refresh will resync the shadow (and clear the mode override)
-    /// once it lands; resyncing eagerly would flash the stale stored value.
+    /// Commit the pending write, if any. Returns true when a write committed —
+    /// the blur handler skips its abandon-resync then, since the write's
+    /// refresh will resync the shadow (and clear the mode override) once it
+    /// lands; resyncing eagerly would flash the stale stored value.
+    ///
+    /// False covers both "nothing to commit" and "the write failed" (GvKit
+    /// has already reported it). Either way nothing was saved, so on blur the
+    /// field goes back to the stored value. The debounce ignores the result:
+    /// the user is still typing, and their text stays.
     @discardableResult
     private func flushNow(isBlur: Bool) -> Bool {
         debounceTask?.cancel()
@@ -301,52 +297,53 @@ struct LengthAttribute: View {
         case nil:
             return false
         case .clear:
-            gv?.clearAttributeValue(entryId: entry.id, attributeId: pair.attrId)
-            return true
+            return gv?.clearAttributeValue(entryId: entry.id, attributeId: pair.attrId) ?? false
         case .set(let value):
-            gv?.updateAttributeValue(
-                entryId: entry.id,
-                attributeId: pair.attrId,
-                value: .length(value)
-            )
-            return true
+            return write(value)
         }
     }
 
-    /// An emptied exact field clears the stored value (it does not write 0);
-    /// non-parseable input commits nothing while the user is mid-typing.
-    private func pendingCommit(isBlur: Bool) -> PendingWrite<LengthValue>? {
+    @discardableResult
+    private func write(_ value: Value) -> Bool {
+        gv?.updateAttributeValue(
+            entryId: entry.id,
+            attributeId: pair.attrId,
+            value: value.attributeValue
+        ) ?? false
+    }
+
+    /// The write a commit would dispatch right now, or nil when there's nothing
+    /// to commit: input that doesn't parse (mid-typing), an unchanged value, an
+    /// incomplete range, or — during the debounce window only — an inverted
+    /// range (min > max), which blur repairs by swapping instead. An emptied
+    /// exact field clears the stored value (it does not write 0).
+    private func pendingCommit(isBlur: Bool) -> PendingWrite<Value>? {
+        let magnitudes: MeasureMagnitudes
         if isRangeMode {
-            guard let range = buildRange(isBlur: isBlur) else { return nil }
-            return .set(range)
+            guard var lo = parse(minValue), var hi = parse(maxValue) else { return nil }
+            if lo > hi {
+                guard isBlur else { return nil }
+                swap(&lo, &hi)
+            }
+            magnitudes = .range(min: lo, max: hi)
+        } else {
+            if minValue.trimmingCharacters(in: .whitespaces).isEmpty {
+                return pair.value == nil ? nil : .clear
+            }
+            guard let parsed = parse(minValue) else { return nil }
+            magnitudes = .exact(parsed)
         }
-        if minValue.trimmingCharacters(in: .whitespaces).isEmpty {
-            return pair.value == nil ? nil : .clear
-        }
-        guard let parsed = parse(minValue) else { return nil }
-        let new = LengthMeasurement(unit: displayUnit, value: parsed)
-        guard !sameAsCurrentExact(new) else { return nil }
-        return .set(.exact(new))
-    }
-
-    /// Build the range from the field pair, or nil when there's nothing to
-    /// commit (either field empty or non-parseable mid-typing). An inverted
-    /// pair (min > max) holds the commit during the debounce window and swaps
-    /// at blur.
-    private func buildRange(isBlur: Bool) -> LengthValue? {
-        guard var lo = parse(minValue), var hi = parse(maxValue) else { return nil }
-        if lo > hi {
-            guard isBlur else { return nil }
-            swap(&lo, &hi)
-        }
-        guard !sameAsCurrentRange(unit: displayUnit, min: lo, max: hi) else { return nil }
-        return .range(unit: displayUnit, min: lo, max: hi)
+        let new = Value(unit: displayUnit, magnitudes: magnitudes)
+        return new == pair.value ? nil : .set(new)
     }
 
     private func parse(_ raw: String) -> Double? {
         let trimmed = raw.trimmingCharacters(in: .whitespaces)
+        // The formatter reads "NaN" and "∞" as numbers; core would reject
+        // them, so they count as non-parseable.
         guard !trimmed.isEmpty,
-              let parsed = Self.formatter.number(from: trimmed)?.doubleValue else {
+              let parsed = measureFormatter.number(from: trimmed)?.doubleValue,
+              parsed.isFinite else {
             return nil
         }
         // Core rejects magnitudes beyond 2 decimal places, so round before
@@ -354,32 +351,128 @@ struct LengthAttribute: View {
         return (parsed * 100).rounded() / 100
     }
 
-    private func sameAsCurrentExact(_ new: LengthMeasurement) -> Bool {
-        guard case .exact(let cur) = pair.value else { return false }
-        return cur == new
-    }
-
-    private func sameAsCurrentRange(unit: LengthUnit, min: Double, max: Double) -> Bool {
-        guard case .range(let curUnit, let curMin, let curMax) = pair.value else { return false }
-        return curUnit == unit && curMin == min && curMax == max
-    }
-
-    // MARK: - Formatting
-
-    private static let formatter: NumberFormatter = {
-        let f = NumberFormatter()
-        f.numberStyle = .decimal
-        f.maximumFractionDigits = 2
-        f.usesGroupingSeparator = false
-        return f
-    }()
-
     private func format(_ v: Double) -> String {
-        Self.formatter.string(from: v as NSNumber) ?? String(v)
+        measureFormatter.string(from: v as NSNumber) ?? String(v)
     }
 }
 
-private extension LengthValue {
+// A global rather than a static on the editor: a generic type can't hold a
+// static stored property.
+private let measureFormatter: NumberFormatter = {
+    let f = NumberFormatter()
+    f.numberStyle = .decimal
+    f.maximumFractionDigits = 2
+    f.usesGroupingSeparator = false
+    return f
+}()
+
+// MARK: - What the editor needs from a measure
+
+/// A measure value's numbers without its unit: one magnitude, or a min–max
+/// pair. The editor works on this shape, so it never names a concrete value
+/// type.
+enum MeasureMagnitudes: Equatable {
+    case exact(Double)
+    case range(min: Double, max: Double)
+}
+
+protocol MeasureUnit: Hashable {
+    /// The units offered in the Units menu, in menu order. Spelled out per
+    /// measure: the generated enums aren't CaseIterable (conformance can't be
+    /// synthesized outside the declaring file).
+    static var pickerCases: [Self] { get }
+    /// e.g. "Kilograms (kg)", for the Units menu.
+    var menuLabel: String { get }
+    /// e.g. "kg", shown beside the pill.
+    var shortLabel: String { get }
+}
+
+/// A generated measure value type (`MassValue`, `LengthValue`), taken apart
+/// into unit + magnitudes and put back together.
+protocol MeasureValue: Equatable {
+    associatedtype Unit: MeasureUnit
+    var unit: Unit { get }
+    var magnitudes: MeasureMagnitudes { get }
+    init(unit: Unit, magnitudes: MeasureMagnitudes)
+    /// Method-style sugar over the FFI free function (uniffi can't attach
+    /// methods to data enums); the conversion itself runs in core.
+    func converted(to unit: Unit) -> Self
+    /// Wrapped for `UpdateAttributeValue`.
+    var attributeValue: AttributeValue { get }
+}
+
+/// A generated measure pair (`MassAttributePair`, `LengthAttributePair`). The
+/// generated structs already have the first three.
+protocol MeasurePair {
+    associatedtype Value: MeasureValue
+    var attrId: Uuid { get }
+    var name: String { get }
+    var value: Value? { get }
+    var defaultUnit: Value.Unit { get }
+}
+
+// MARK: - Mass
+
+extension MassAttributePair: MeasurePair {
+    var defaultUnit: MassUnit { config.defaultUnit }
+}
+
+extension MassValue: MeasureValue {
+    var unit: MassUnit {
+        switch self {
+        case .exact(let m): return m.unit
+        case .range(let unit, _, _): return unit
+        }
+    }
+
+    var magnitudes: MeasureMagnitudes {
+        switch self {
+        case .exact(let m): return .exact(m.value)
+        case .range(_, let lo, let hi): return .range(min: lo, max: hi)
+        }
+    }
+
+    init(unit: MassUnit, magnitudes: MeasureMagnitudes) {
+        switch magnitudes {
+        case .exact(let value): self = .exact(MassMeasurement(unit: unit, value: value))
+        case .range(let lo, let hi): self = .range(unit: unit, min: lo, max: hi)
+        }
+    }
+
+    func converted(to unit: MassUnit) -> MassValue {
+        massValueConvertedTo(value: self, unit: unit)
+    }
+
+    var attributeValue: AttributeValue { .mass(self) }
+}
+
+extension MassUnit: MeasureUnit {
+    static let pickerCases: [MassUnit] = [.gram, .kilogram, .pound]
+
+    var menuLabel: String {
+        switch self {
+        case .gram:     return "Grams (g)"
+        case .kilogram: return "Kilograms (kg)"
+        case .pound:    return "Pounds (lb)"
+        }
+    }
+
+    var shortLabel: String {
+        switch self {
+        case .gram:     return "g"
+        case .kilogram: return "kg"
+        case .pound:    return "lb"
+        }
+    }
+}
+
+// MARK: - Length
+
+extension LengthAttributePair: MeasurePair {
+    var defaultUnit: LengthUnit { config.defaultUnit }
+}
+
+extension LengthValue: MeasureValue {
     var unit: LengthUnit {
         switch self {
         case .exact(let m): return m.unit
@@ -387,17 +480,29 @@ private extension LengthValue {
         }
     }
 
-    /// Method-style sugar over the FFI free function (uniffi can't attach
-    /// methods to data enums); the conversion itself runs in core.
+    var magnitudes: MeasureMagnitudes {
+        switch self {
+        case .exact(let m): return .exact(m.value)
+        case .range(_, let lo, let hi): return .range(min: lo, max: hi)
+        }
+    }
+
+    init(unit: LengthUnit, magnitudes: MeasureMagnitudes) {
+        switch magnitudes {
+        case .exact(let value): self = .exact(LengthMeasurement(unit: unit, value: value))
+        case .range(let lo, let hi): self = .range(unit: unit, min: lo, max: hi)
+        }
+    }
+
     func converted(to unit: LengthUnit) -> LengthValue {
         lengthValueConvertedTo(value: self, unit: unit)
     }
+
+    var attributeValue: AttributeValue { .length(self) }
 }
 
-private extension LengthUnit {
-    // The generated enum isn't CaseIterable (conformance can't be synthesized
-    // outside the declaring file), so the menu order is spelled out here:
-    // metric ascending, then imperial ascending.
+extension LengthUnit: MeasureUnit {
+    // Metric ascending, then imperial ascending.
     static let pickerCases: [LengthUnit] = [
         .millimeter, .centimeter, .meter, .kilometer,
         .inch, .foot, .yard, .mile,
@@ -428,4 +533,17 @@ private extension LengthUnit {
         case .mile:       return "mi"
         }
     }
+}
+
+#Preview("Mass and length") {
+    PreviewEntryRows(GvPreview.everyAttributeTypeId, GvPreview.rangesAndEmptiesId) { join in
+        ForEach(join.attributes) { pair in
+            switch pair {
+            case .mass(let p):   MeasureAttribute(entry: join.entry, pair: p)
+            case .length(let p): MeasureAttribute(entry: join.entry, pair: p)
+            default:             EmptyView()
+            }
+        }
+    }
+    .gvPreview()
 }
