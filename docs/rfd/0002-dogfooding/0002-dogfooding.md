@@ -200,7 +200,8 @@ Removing the sidecar files matters: left behind, they would be applied to the re
 - **Standard-library seeding.** It re-creates deleted items on every launch. It should become a
   versioned step that runs once per library version, so that deletions stick.
 - **Recording more than the model uses**, such as timestamps on rows, given that uncaptured
-  information is the unrecoverable kind.
+  information is the unrecoverable kind. The time zone an entry was logged in is one such case:
+  [RFD 6](../0006-entry-time-zones/0006-entry-time-zones.md).
 
 ### Open
 

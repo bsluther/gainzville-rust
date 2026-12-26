@@ -157,6 +157,10 @@ Entries are said to **belong to** the interval that contains their canonical ins
 spans midnight (e.g. 11pm–1am) belongs to the day it started on, not the day it ended on. This
 mirrors standard calendar semantics and avoids an entry appearing in multiple day views.
 
+Open question: "the day" depends on a time zone, and entries store UTC only, so today it is the
+device's current zone that decides. Whether an entry should record its own zone is
+[RFD 6](./rfd/0006-entry-time-zones/0006-entry-time-zones.md).
+
 ### Attributes and Values
 An **attribute** describes a set of possible **values**. Attributes have a data type (see Attribute
 Types) and sometimes optionally define additional constraints on the data type (min value, if the
